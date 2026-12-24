@@ -25,10 +25,24 @@ struct AwIgnore {
 };
 extern AwIgnore AW_ignore;
 
+// ---------- Plage sans ouverture (NVS, page web Reglages) ----------
+// Pendant la plage locale [from, to[ (heures pleines 0..23), le mode auto ne
+// declenche PAS d'ouverture. Plage a cheval sur minuit : from > to (ex. 22
+// -> 6). Necessite l'heure NTP (aw_time.*) ; sans synchronisation la plage
+// est ignoree. Une fenetre deja ouverte termine normalement son cycle.
+struct AwNight {
+  bool    on;
+  uint8_t from;
+  uint8_t to;
+};
+extern AwNight AW_night;
+
 void    timesLoad();              // NVS -> AW_times (defauts de config.h)
 void    timesSave();              // AW_times -> NVS
 void    ignoreLoad();             // NVS -> AW_ignore (defauts de config.h)
 void    ignoreSave();             // AW_ignore -> NVS
+void    nightLoad();              // NVS -> AW_night (defauts de config.h)
+void    nightSave();              // AW_night -> NVS
 bool    modeLoad();               // mode auto/manuel persiste
 void    modeSave(bool autoMode);
 uint8_t posLoad();                // position estimee archivee

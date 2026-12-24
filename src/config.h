@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 // ---------- Identification ----------
-#define FW_VERSION   "1.1"
+#define FW_VERSION   "1.2"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 //   GPIO23 : ON/OFF    - alimentation du verin (0 = OFF, 1 = ON)
@@ -51,6 +51,17 @@
 //             soit revenu inactif, puis une nouvelle detection.
 #define DEF_IGN_TOP     0
 #define DEF_IGN_SIDE    0
+
+// ---------- Plage sans ouverture (NVS, page web Reglages) ----------
+// Fuseau horaire POSIX de l'heure NTP (defaut : Europe/Paris).
+#define AW_TZ "CET-1CEST,M3.5.0,M10.5.0/3"
+// Pendant la plage locale [DEF_NIGHT_FROM h, DEF_NIGHT_TO h[, le mode auto
+// ne declenche PAS d'ouverture (detections SIDE sans effet). Plage a cheval
+// sur minuit : from > to (defaut 22 -> 6). Sans heure NTP synchronisee, la
+// plage est ignoree. Une fenetre deja ouverte termine normalement son cycle.
+#define DEF_NIGHT_ON     0
+#define DEF_NIGHT_FROM   22
+#define DEF_NIGHT_TO     6
 
 // ---------- WiFi (AP de configuration, 1er demarrage uniquement) ----------
 // Des qu'un reseau est configure en NVS, l'AP est coupe (mode WIFI_STA).

@@ -14,6 +14,7 @@ struct AwHist {
   uint16_t side[24];   // detections capteur SIDE (front montant)
   uint16_t top[24];    // detections capteur TOP (front montant)
   uint16_t wdt[24];    // resets watchdog
+  uint8_t  opm[24];    // minutes de fenetre ouverte (plafond 60 par tranche)
   uint8_t  idx;        // bucket courant (0..23)
 };
 extern AwHist AW_hist;

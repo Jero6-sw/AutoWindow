@@ -4,6 +4,7 @@
 
 AwTimes AW_times;   // definition ; declaree extern dans settings.h
 AwIgnore AW_ignore; // idem : options de detection pendant la fermeture
+AwNight AW_night;   // idem : plage sans ouverture (heures locales)
 
 static Preferences awNvs;   // espace "awindow" : temps, mode, position
 
@@ -38,6 +39,22 @@ void ignoreSave() {
   awNvs.begin("awindow", false);
   awNvs.putBool("igtop",  AW_ignore.top);
   awNvs.putBool("igside", AW_ignore.side);
+  awNvs.end();
+}
+
+void nightLoad() {
+  awNvs.begin("awindow", true);
+  AW_night.on   = awNvs.getBool("ngon",   DEF_NIGHT_ON != 0);
+  AW_night.from = awNvs.getUChar("ngfrom", DEF_NIGHT_FROM);
+  AW_night.to   = awNvs.getUChar("ngto",   DEF_NIGHT_TO);
+  awNvs.end();
+}
+
+void nightSave() {
+  awNvs.begin("awindow", false);
+  awNvs.putBool("ngon",   AW_night.on);
+  awNvs.putUChar("ngfrom", AW_night.from);
+  awNvs.putUChar("ngto",   AW_night.to);
   awNvs.end();
 }
 

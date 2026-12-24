@@ -1,6 +1,7 @@
 #include "automation.h"
 #include "config.h"
 #include "settings.h"
+#include "aw_time.h"
 
 const char* const AW_PHASES[] = {
   "Repos", "Ouverture imminente", "Ouverture", "Fenêtre ouverte",
@@ -25,6 +26,19 @@ static uint16_t remainOf(uint16_t secs) {
 static void startClosing() {
   actuatorSet(true, false);
   setPhase(AW_CLOSING);
+}
+
+// Plage sans ouverture (NVS + heure NTP) : vrai si le declenchement de
+// l'ouverture est interdit en ce moment. Heure non synchronisee (255) ou
+// plage vide (from == to) : la plage est ignoree, comportement normal.
+bool nightBlocked() {
+  if (!AW_night.on) return false;
+  uint8_t h = timeHour();
+  if (h > 23) return false;
+  uint8_t a = AW_night.from, b = AW_night.to;
+  if (a == b) return false;              // plage vide
+  return (a < b) ? (h >= a && h < b)     // plage dans la meme journee
+                 : (h >= a || h < b);    // plage a cheval sur minuit
 }
 
 // Retour au repos : verin coupe (changement de mode, securite).
@@ -53,7 +67,8 @@ void automationTick() {
       // Option (NVS) : SIDE ignore pendant la fermeture -> une presence vue
       // pendant la course ne redeclenche pas l'ouverture ; il faut que SIDE
       // soit revenu inactif, puis une NOUVELLE detection.
-      else if (!(sideSeen && AW_ignore.side)) setPhase(AW_PRE_OPEN);
+      else if (!(sideSeen && AW_ignore.side) && !nightBlocked())
+        setPhase(AW_PRE_OPEN);   // plage sans ouverture : pas de declenchement
       break;
 
     case AW_PRE_OPEN:             // delai presence SIDE -> ouverture
@@ -73,15 +88,18 @@ void automationTick() {
       break;
 
     case AW_OPEN_HOLD:            // fenetre ouverte
-      if (AW.pirSide) t0 = now;   // nouvelle presence : attente rearmee
+      // Option « ignorer TOP » : TOP n'est PAS ignore ici ; chaque detection
+      // rearme la tempo waitClose. TOP n'est ignore que pendant la course.
+      if (AW.pirSide || (AW_ignore.top && AW.pirTop)) t0 = now;
       AW.remain = remainOf(AW_times.waitClose);
       if (AW.remain == 0) {
         closeLeftMs = (uint32_t)AW_times.close * 1000UL;
-        if (AW.pirTop && !AW_ignore.top) {  // TOP actif : fermeture interdite
+        if (AW_ignore.top) startClosing();  // TOP ignore pendant la course
+        else if (AW.pirTop) {               // TOP actif : fermeture interdite
           actuatorSet(false, false);
           topClearMs = 0;
           setPhase(AW_TOP_WAIT);
-        } else startClosing();   // TOP inactif ou ignore (option NVS)
+        } else startClosing();
       }
       break;
 

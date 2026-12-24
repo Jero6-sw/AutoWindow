@@ -5,9 +5,10 @@
  * Modules :
  *   config.h        brochage, polarites, temps par defaut, watchdog, AP WiFi
  *   peripherals.*   sorties verin (ON/OFF, UP/DN), capteurs AM312, position estimee
- *   settings.*      NVS : temps + mode + position + options de detection
+ *   settings.*      NVS : temps + mode + position + options + plage sans ouverture
  *   automation.*    machine a etats du mode automatique (non bloquante)
- *   history.*       historique horaire 24 h (ouvertures, detections, watchdog)
+ *   history.*       historique horaire 24 h (ouvertures, minutes ouvertes, detections, watchdog)
+ *   aw_time.*       heure NTP (SNTP, fuseau AW_TZ) pour la plage sans ouverture
  *   provision.*     NVS : WiFi + IP fixe (AP au 1er demarrage)
  *   web_server.*    serveur web + API REST
  *   www/            interface web dynamique (fenetre animee, historique, compte a rebours)
@@ -22,6 +23,7 @@
 #include "src/settings.h"
 #include "src/automation.h"
 #include "src/history.h"
+#include "src/aw_time.h"
 #include "src/web_server.h"
 #include "src/provision.h"
 
@@ -70,6 +72,7 @@ void setup() {
   Serial.begin(115200);
   timesLoad();                 // variables de temps depuis la NVS
   ignoreLoad();                // options de detection pendant la fermeture
+  nightLoad();                 // plage sans ouverture (heures locales)
   histInit();                  // historique 24 h depuis la NVS
   awInit();                    // broches + etat de securite (verin coupe, dn)
 
@@ -104,6 +107,7 @@ void setup() {
     Serial.println(WiFi.softAPIP());   // 192.168.4.1
   }
 
+  timeInit();                  // heure NTP (fuseau AW_TZ) : plage sans ouverture
   setupWatchdog();
   setupServer();
 }

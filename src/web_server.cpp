@@ -5,6 +5,7 @@
 #include "automation.h"
 #include "history.h"
 #include "provision.h"
+#include "aw_time.h"
 
 #include <WiFi.h>
 #include <WebServer.h>
@@ -15,7 +16,7 @@ WebServer AW_server(80);   // definition ; declaree dans web_server.h
 
 // ---------- GET /api/status : statut temps reel (poll 1 s) ----------
 void sendJson() {
-  StaticJsonDocument<768> d;
+  StaticJsonDocument<1024> d;
   d["version"] = FW_VERSION;
   d["mode"] = AW.autoMode ? "auto" : "manual";
   d["phase"] = AW.phase;
@@ -28,6 +29,9 @@ void sendJson() {
   d["remain"] = AW.remain;
   d["ignTop"]  = AW_ignore.top;   // options de detection pendant la fermeture
   d["ignSide"] = AW_ignore.side;
+  d["nightOn"]  = AW_night.on;    // plage sans ouverture
+  d["nightBlk"] = nightBlocked(); // ouvertures interdites en ce moment
+  d["hour"]     = timeHour();     // heure locale (255 = NTP pas encore synchro)
   JsonObject t = d.createNestedObject("times");
   t["preOpen"] = AW_times.preOpen;
   t["open"] = AW_times.open;
@@ -44,7 +48,7 @@ void sendJson() {
 }
 
 // ---------- GET /api/history : historique horaire 24 h ----------
-// Quatre series de 24 valeurs, de la plus ancienne a l'heure courante,
+// Cinq series de 24 valeurs, de la plus ancienne a l'heure courante,
 // plus les totaux 24 h et le compteur watchdog non volatile.
 void handleHistory() {
   StaticJsonDocument<3072> d;
@@ -52,18 +56,21 @@ void handleHistory() {
   JsonArray s = d.createNestedArray("side");
   JsonArray t = d.createNestedArray("top");
   JsonArray w = d.createNestedArray("wdt");
-  uint32_t to = 0, ts = 0, tt = 0, tw = 0;
+  JsonArray pm = d.createNestedArray("opm");
+  uint32_t to = 0, ts = 0, tt = 0, tw = 0, tp = 0;
   for (int j = 0; j < 24; j++) {
     uint8_t b = (AW_hist.idx + 1 + j) % 24;   // oldest first, courant en dernier
     o.add(AW_hist.open[b]); to += AW_hist.open[b];
     s.add(AW_hist.side[b]); ts += AW_hist.side[b];
     t.add(AW_hist.top[b]);  tt += AW_hist.top[b];
     w.add(AW_hist.wdt[b]);  tw += AW_hist.wdt[b];
+    pm.add(AW_hist.opm[b]); tp += AW_hist.opm[b];
   }
   d["openT"] = to;
   d["sideT"] = ts;
   d["topT"] = tt;
   d["wdtT"] = tw;
+  d["opmT"] = tp;
   d["wdtCount"] = wdtCountGet();     // compteur total (resettable /api/wdtreset)
   String out;
   serializeJson(d, out);
@@ -111,7 +118,7 @@ static uint16_t clampU16(long v, long lo, long hi) {
 }
 
 void handleSettingsGet() {
-  StaticJsonDocument<256> d;
+  StaticJsonDocument<384> d;
   d["preOpen"] = AW_times.preOpen;
   d["open"] = AW_times.open;
   d["waitClose"] = AW_times.waitClose;
@@ -119,13 +126,16 @@ void handleSettingsGet() {
   d["resume"] = AW_times.resume;
   d["ignTop"]  = AW_ignore.top;   // options de detection pendant la fermeture
   d["ignSide"] = AW_ignore.side;
+  d["nightOn"]   = AW_night.on;
+  d["nightFrom"] = AW_night.from;
+  d["nightTo"]   = AW_night.to;
   String o;
   serializeJson(d, o);
   AW_server.send(200, "application/json", o);
 }
 
 void handleSettingsPost() {
-  StaticJsonDocument<256> d;
+  StaticJsonDocument<384> d;
   deserializeJson(d, AW_server.arg("plain"));
   AW_times.preOpen   = clampU16(d["preOpen"]   | (long)AW_times.preOpen,    1, 3600);
   AW_times.open      = clampU16(d["open"]      | (long)AW_times.open,      1, 600);
@@ -138,6 +148,13 @@ void handleSettingsPost() {
     AW_ignore.top  = (d["ignTop"]  | (int)AW_ignore.top)  != 0;
     AW_ignore.side = (d["ignSide"] | (int)AW_ignore.side) != 0;
     ignoreSave();
+  }
+  // Plage sans ouverture (nuits) : absente = inchangee.
+  if (!d["nightOn"].isNull() || !d["nightFrom"].isNull() || !d["nightTo"].isNull()) {
+    AW_night.on   = (d["nightOn"]   | (int)AW_night.on)              != 0;
+    AW_night.from = clampU16(d["nightFrom"] | (long)AW_night.from, 0, 23);
+    AW_night.to   = clampU16(d["nightTo"]   | (long)AW_night.to,   0, 23);
+    nightSave();
   }
   AW_server.send(200, "application/json", "{}");
 }
