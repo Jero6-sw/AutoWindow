@@ -200,6 +200,26 @@
     est ignorée. Le mode manuel (test) n'est pas concerné.</p>
   </div>
   <div class="card">
+    <h2>Ouverture forcée périodique (persistée en NVS)</h2>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:.45rem">
+        <input id="c_forceOn" type="checkbox"> Forcer une ouverture à intervalle régulier</label>
+      <label>Intervalle (min) <input id="t_forcePer" type="number" min="1" max="1440" style="width:5rem"></label>
+    </div>
+    <div class="row" style="margin-top:.6rem">
+      <button onclick="saveForce()">💾 Enregistrer dans la NVS</button>
+      <span id="fSaved" class="note"></span>
+    </div>
+    <p class="note" id="fState"></p>
+    <p class="note">Pendant la période d'ouverture autorisée (hors plage sans ouverture), le mode
+    automatique ouvre la fenêtre une fois toutes les X minutes, même sans détection SIDE ; le
+    cycle normal suit (ouverture, attente, fermeture). Le compte à rebours n'avance pas pendant
+    la plage ni en mode manuel, et repart à zéro après chaque ouverture, quelle qu'elle soit.
+    À l'échéance, l'ouverture forcée attend que la fenêtre soit revenue au repos. Un intervalle
+    plus court s'applique immédiatement ; les ouvertures forcées sont comptées dans
+    l'historique.</p>
+  </div>
+  <div class="card">
     <h2>Watchdog</h2>
     <div class="row">
       <span class="note" id="wdtTxt">Resets watchdog depuis la dernière mise à zéro : —</span>
@@ -386,12 +406,17 @@ function render(){
     $('c_nightOn').checked = !!S.nightOn;
     $('t_nFrom').value = S.nightFrom;
     $('t_nTo').value = S.nightTo;
+    $('c_forceOn').checked = !!S.forceOn;
+    $('t_forcePer').value = S.forcePeriod;
     cInit = true;
   }
   $('nState').textContent = (S.hour > 23) ?
     'Heure pas encore synchronisée (NTP) : plage inactive.' :
     'Heure locale : ' + S.hour + ' h ; actuellement : ' +
     (S.nightBlk ? 'ouvertures interdites (plage en cours).' : 'ouvertures autorisées.');
+  $('fState').textContent = !S.forceOn ? '' :
+    (S.forceLeft === 0 ? "Ouverture forcée à l'échéance : dès le retour au repos." :
+     'Prochaine ouverture forcée dans ' + S.forceLeft + ' min.');
 }
 async function toggleMode(){
   await post('/api/mode', {auto: S.mode !== 'auto'});
@@ -430,6 +455,13 @@ async function saveNight(){
     nightTo: parseInt($('t_nTo').value) || 0});
   $('nSaved').textContent = '✔ Enregistré dans la NVS';
   setTimeout(function(){ $('nSaved').textContent = ''; }, 2500);
+  await poll(); render();
+}
+async function saveForce(){
+  await post('/api/settings', {forceOn: $('c_forceOn').checked ? 1 : 0,
+    forcePeriod: parseInt($('t_forcePer').value) || 30});
+  $('fSaved').textContent = '✔ Enregistré dans la NVS';
+  setTimeout(function(){ $('fSaved').textContent = ''; }, 2500);
   await poll(); render();
 }
 async function clearWdt(){

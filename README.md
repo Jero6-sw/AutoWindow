@@ -43,6 +43,17 @@ Plage d'heures locales pendant laquelle le mode automatique **ne déclenche plus
 - plage à cheval sur minuit supportée (début > fin, ex. 22 → 6) ; début = fin = plage inactive ;
 - l'heure vient d'internet (**NTP via le WiFi**, fuseau Europe/Paris par défaut, `AW_TZ` dans src/config.h) : tant que l'heure n'est pas synchronisée (premières secondes après démarrage, ou sans réseau), la plage est ignorée et la fenêtre fonctionne normalement.
 
+## Ouverture forcée périodique
+
+Pendant la **période d'ouverture autorisée** (hors plage sans ouverture), le mode automatique ouvre la fenêtre **une fois toutes les X minutes**, même sans détection SIDE ; le cycle normal suit (ouverture, attente waitClose, fermeture avec sécurité TOP). Utile pour ventiler régulièrement, même sans présence.
+
+- réglable dans l'onglet Réglages : case « Forcer une ouverture à intervalle régulier » + intervalle en minutes (défaut 30, plage 1-1440), persisté en NVS ;
+- le compte à rebours **n'avance que pendant la période autorisée** (hors plage) et en mode auto ; il repart à zéro après chaque ouverture, forcée ou déclenchée par SIDE ;
+- à l'échéance, l'ouverture forcée attend que la fenêtre soit revenue au repos et que rien ne s'y oppose (plage en cours, option SIDE ignoré encore bloquante) ;
+- les ouvertures forcées sont comptées dans l'historique (série « ouvertures ») ;
+- un intervalle plus court s'applique immédiatement ; un intervalle plus long s'applique au cycle suivant ;
+- la page Réglages affiche en direct les minutes restantes avant la prochaine ouverture forcée.
+
 ## Mode manuel (test)
 
 Deux boutons sur la page web qui écrivent **directement les GPIO, sans autre mécanisme** : **ON/OFF** (GPIO23) et **UP/DN** (GPIO22, 0 = ouverture, 1 = fermeture). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL remet les deux GPIO au repos (0/0).
@@ -82,7 +93,7 @@ Toutes les durées sont stockées en NVS (Preferences, espace « awindow ») et 
 | close | 15 s | 1-600 | durée de la course de fermeture |
 | resume | 60 s | 1-7200 | TOP inactif → reprise de la fermeture |
 
-Le mode (auto/manuel), la position estimée de la fenêtre, les deux options de détection pendant la fermeture et la plage sans ouverture sont également persistés.
+Le mode (auto/manuel), la position estimée de la fenêtre, les deux options de détection pendant la fermeture, la plage sans ouverture et l'ouverture forcée périodique sont également persistés.
 
 ## Interface web
 
@@ -91,18 +102,18 @@ Le mode (auto/manuel), la position estimée de la fenêtre, les deux options de 
 - bandeau système : temps de fonctionnement, tension d'alim (si câblée), température du chip, puissance WiFi (RSSI) ;
 - **historique 24 h** : ouvertures, minutes de fenêtre ouverte, détections TOP/SIDE et resets watchdog par tranche horaire (graphique) + totaux ;
 - commandes de test ON/OFF + UP/DN (écriture directe des GPIO), bascule AUTO / MANUEL ;
-- réglage des variables de temps, des options de détection pendant la fermeture et de la plage sans ouverture (NVS), compteur watchdog avec remise à zéro ;
+- réglage des variables de temps, des options de détection, de la plage sans ouverture et de l'ouverture forcée périodique (NVS), compteur watchdog avec remise à zéro ;
 - configuration WiFi (NVS) : au 1er démarrage, AP **AutoWindow** (192.168.4.1) ; dès qu'un réseau est configuré, l'AP est coupé (réactivé en secours après 60 s d'échec STA).
 
 ## API REST
 
 | Endpoint | Méthode | Rôle |
 | --- | --- | --- |
-| /api/status | GET | statut temps réel (capteurs, sorties, phase, reste, temps, options, heure locale, système) |
+| /api/status | GET | statut temps réel (capteurs, sorties, phase, reste, temps, options, heure locale, ouverture forcée, système) |
 | /api/history | GET | historique 24 h : 5 séries de 24 compteurs + totaux + compteur watchdog |
 | /api/mode | POST | bascule auto/manuel, corps : {"auto": true/false} |
 | /api/actuator | POST | test : {"key": "on" ou "up", "value": 0/1} — refusé (409) en mode auto |
-| /api/settings | GET/POST | variables de temps + options de détection pendant la fermeture (ignTop / ignSide) + plage sans ouverture (nightOn / nightFrom / nightTo) |
+| /api/settings | GET/POST | variables de temps + options de détection pendant la fermeture (ignTop / ignSide) + plage sans ouverture (nightOn / nightFrom / nightTo) + ouverture forcée (forceOn / forcePeriod) |
 | /api/wdtreset | POST | remise à zéro du compteur watchdog non volatile |
 | /api/wifi | POST | config réseau → NVS + redémarrage |
 | /api/config | GET | config NVS en cours (sans mot de passe) |
@@ -121,7 +132,7 @@ Le mode (auto/manuel), la position estimée de la fenêtre, les deux options de 
 | AutoWindow.ino | Point d'entrée : setup/loop, WiFi, watchdog matériel, comptage post-watchdog |
 | src/config.h | Brochage, polarités, temps par défaut, watchdog, AP |
 | src/peripherals.* | GPIO vérin (commande auto sécurisée + mode test direct), capteurs AM312, estimation de position, tension/température |
-| src/settings.* | NVS : temps, mode, position, options de détection, plage sans ouverture |
+| src/settings.* | NVS : temps, mode, position, options de détection, plage sans ouverture, ouverture forcée périodique |
 | src/aw_time.* | Heure NTP (SNTP, fuseau AW_TZ) pour la plage sans ouverture |
 | src/history.* | Historique horaire 24 h (ouvertures, minutes fenêtre ouverte, détections, watchdog) + compteur watchdog non volatile, NVS 1×/6 h |
 | src/automation.* | Machine à états du mode auto (non bloquante) |
@@ -131,6 +142,7 @@ Le mode (auto/manuel), la position estimée de la fenêtre, les deux options de 
 
 ## Versions
 
+- **1.3** — ouverture forcée périodique : une fois toutes les X minutes (case + intervalle en minutes, NVS) pendant la période d'ouverture autorisée, compte à rebours visible dans l'onglet Réglages, cadence remise à zéro après chaque ouverture.
 - **1.2** — TOP ignoré seulement pendant la course de fermeture (en phase « fenêtre ouverte », chaque détection TOP réarme la tempo waitClose) ; nouvelle série « fenêtre ouverte » dans l'historique (minutes par tranche horaire) ; plage sans ouverture (défaut 22 h → 6 h, heure NTP via le WiFi) : le mode auto ne déclenche plus d'ouverture pendant la plage.
 - **1.1** — options « détection pendant la fermeture » : une case à cocher par capteur dans l'onglet Réglages, persistée en NVS. TOP ignoré pendant la fermeture (sécurité anti-écrasement désactivée, à utiliser avec prudence) ; SIDE ignoré pendant la fermeture (une présence vue pendant la course ne redéclenche pas l'ouverture : SIDE doit repasser inactif, puis une nouvelle détection relance le cycle).
 - **1.0** — resets watchdog comptés dans l'historique (4e série du graphique) ; compteur watchdog total non volatile, écrit immédiatement à chaque reset, remisable à zéro dans l'onglet Réglages ; sauvegarde NVS de l'historique limitée à 1 fois / 6 h (anti-usure flash), avec écriture immédiate après un reset watchdog.
