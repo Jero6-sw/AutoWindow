@@ -104,14 +104,17 @@
     <p class="note">Vue de côté : le vantail pivote autour du gond (haut) et le vérin (corps + tige)
     pousse la fenêtre. Les pastilles TOP / SIDE passent au rouge pulsant à la détection.
     Séquence auto : SIDE détecté → attente → ouverture → fenêtre ouverte → si TOP est libre,
-    fermeture ; TOP actif pendant la fermeture = coupure immédiate puis reprise après délai
-    (sauf si TOP est ignoré, onglet Réglages).</p>
+    fermeture ; TOP actif pendant la fermeture = coupure immédiate puis reprise après délai,
+    sauf si « ignorer TOP » est coché : TOP réarme alors l'attente fenêtre ouverte à chaque
+    détection, et la course de fermeture l'ignore. Pendant la plage sans ouverture
+    (Réglages), SIDE ne déclenche plus d'ouverture.</p>
   </div>
 
   <div class="card">
     <h2>Historique 24 h <span id="histTot" class="note" style="font-size:.85rem"></span></h2>
     <div id="histCharts"></div>
-    <p class="note">Compteurs par tranche d'une heure (24 tranches glissantes). L'historique est
+    <p class="note">Compteurs par tranche d'une heure (24 tranches glissantes) ; « fenêtre
+    ouverte » cumule les minutes pendant lesquelles la fenêtre était ouverte. L'historique est
     écrit en NVS une fois toutes les 6 heures (anti-usure flash) et immédiatement après un reset
     watchdog. Un redémarrage normal peut donc perdre au plus 6 h de compteurs. Survolez une barre
     pour voir la valeur.</p>
@@ -169,13 +172,32 @@
       <button onclick="saveDetect()">💾 Enregistrer dans la NVS</button>
       <span id="cSaved" class="note"></span>
     </div>
-    <p class="note">TOP : pendant toute la fermeture, la sécurité anti-écrasement est
-    désactivée. La fenêtre se referme même si TOP détecte une présence (avant ou pendant
-    la course), sans coupure ni reprise ; à utiliser avec prudence. SIDE : une présence
-    détectée pendant la fermeture ne redéclenche pas l'ouverture. Une fois la fenêtre
-    refermée, il faut que SIDE repasse inactif, puis une nouvelle détection relance le
-    cycle. Les compteurs de l'historique continuent d'enregistrer toutes les détections ;
-    seules les actions de la machine à états sont ignorées.</p>
+    <p class="note">TOP : la sécurité anti-écrasement est désactivée seulement pendant
+    la course de fermeture : TOP n'interrompt plus la fermeture, même si une présence est
+    détectée en cours de course ; à utiliser avec prudence. Pendant la phase « fenêtre
+    ouverte », TOP n'est pas ignoré : chaque détection réarme le temps d'attente avant
+    fermeture. SIDE : une présence détectée pendant la fermeture ne redéclenche pas
+    l'ouverture ; une fois la fenêtre refermée, il faut que SIDE repasse inactif, puis
+    une nouvelle détection relance le cycle.</p>
+  </div>
+  <div class="card">
+    <h2>Plage sans ouverture (persistée en NVS)</h2>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:.45rem">
+        <input id="c_nightOn" type="checkbox"> Interdire les ouvertures pendant la plage</label>
+      <label>De (h) <input id="t_nFrom" type="number" min="0" max="23" style="width:4rem"></label>
+      <label>À (h) <input id="t_nTo" type="number" min="0" max="23" style="width:4rem"></label>
+    </div>
+    <div class="row" style="margin-top:.6rem">
+      <button onclick="saveNight()">💾 Enregistrer dans la NVS</button>
+      <span id="nSaved" class="note"></span>
+    </div>
+    <p class="note" id="nState"></p>
+    <p class="note">Pendant la plage (ex. 22 → 6, chevauchement de minuit possible), le mode
+    automatique ne déclenche plus d'ouverture : les détections SIDE restent sans effet.
+    Une fenêtre déjà ouverte termine normalement son cycle. La plage utilise l'heure
+    internet (NTP) reçue via le WiFi ; tant que l'heure n'est pas synchronisée, la plage
+    est ignorée. Le mode manuel (test) n'est pas concerné.</p>
   </div>
   <div class="card">
     <h2>Watchdog</h2>
@@ -254,6 +276,10 @@ function fmtUp(s){
   if(s < 172800) return Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
   return Math.floor(s / 86400) + ' j ' + Math.floor((s % 86400) / 3600) + ' h';
 }
+function fmtDur(m){
+  if(m >= 60) return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  return m + ' min';
+}
 function setLed(id, act){
   const e = $(id);
   e.textContent = act ? 'ACTIF' : 'inactif';
@@ -284,11 +310,12 @@ function renderHistory(){
   html += histRow('Détections SIDE (GPIO36)', H.side, '#5c9ee3', 'détections');
   html += histRow('Détections TOP (GPIO39)', H.top, '#e6a700', 'détections');
   html += histRow('Ouvertures', H.open, '#2e7d32', 'ouvertures');
+  html += histRow('Fenêtre ouverte (minutes)', H.opm, '#35589e', 'min');
   html += histRow('Resets watchdog', H.wdt, '#c62828', 'resets');
   html += '<div class="row" style="justify-content:space-between;margin-bottom:.4rem">' +
     '<span class="note">−24 h</span><span class="note">−12 h</span><span class="note">maintenant</span></div>';
   $('histCharts').innerHTML = html;
-  $('histTot').textContent = '   24 h : ' + H.openT + ' ouvertures, ' + H.sideT + ' SIDE, ' + H.topT + ' TOP, ' + H.wdtT + ' watchdog';
+  $('histTot').textContent = '   24 h : ' + H.openT + ' ouvertures, ' + fmtDur(H.opmT) + ' de fenêtre ouverte, ' + H.sideT + ' SIDE, ' + H.topT + ' TOP, ' + H.wdtT + ' watchdog';
   $('wdtTxt').textContent = 'Resets watchdog depuis la dernière mise à zéro : ' + H.wdtCount;
 }
 function render(){
@@ -356,8 +383,15 @@ function render(){
   if(!cInit){                    // cases a cocher : pre-remplies une seule fois
     $('c_ignTop').checked = !!S.ignTop;
     $('c_ignSide').checked = !!S.ignSide;
+    $('c_nightOn').checked = !!S.nightOn;
+    $('t_nFrom').value = S.nightFrom;
+    $('t_nTo').value = S.nightTo;
     cInit = true;
   }
+  $('nState').textContent = (S.hour > 23) ?
+    'Heure pas encore synchronisée (NTP) : plage inactive.' :
+    'Heure locale : ' + S.hour + ' h ; actuellement : ' +
+    (S.nightBlk ? 'ouvertures interdites (plage en cours).' : 'ouvertures autorisées.');
 }
 async function toggleMode(){
   await post('/api/mode', {auto: S.mode !== 'auto'});
@@ -388,6 +422,14 @@ async function saveDetect(){
                                 ignSide: $('c_ignSide').checked ? 1 : 0});
   $('cSaved').textContent = '✔ Enregistré dans la NVS';
   setTimeout(function(){ $('cSaved').textContent = ''; }, 2500);
+  await poll(); render();
+}
+async function saveNight(){
+  await post('/api/settings', {nightOn: $('c_nightOn').checked ? 1 : 0,
+    nightFrom: parseInt($('t_nFrom').value) || 0,
+    nightTo: parseInt($('t_nTo').value) || 0});
+  $('nSaved').textContent = '✔ Enregistré dans la NVS';
+  setTimeout(function(){ $('nSaved').textContent = ''; }, 2500);
   await poll(); render();
 }
 async function clearWdt(){
