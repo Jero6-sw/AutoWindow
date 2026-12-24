@@ -43,5 +43,6 @@ extern const char* const AW_PHASES[];   // libelles pour l'affichage web
 void automationTick();                  // avance la sequence (loop, non bloquant)
 void automationReset();                 // retour au repos (verin coupe)
 bool nightBlocked();                    // vrai : ouverture interdite (plage NVS + heure NTP)
+uint16_t forceCountdown();              // minutes avant la prochaine ouverture forcee (0 = due)
 
 #endif

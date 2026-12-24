@@ -12,6 +12,11 @@ static uint32_t t0 = 0;            // debut de la phase courante (ms)
 static uint32_t closeLeftMs = 0;   // temps de fermeture restant (ms)
 static uint32_t topClearMs = 0;    // TOP inactif depuis (0 = encore actif)
 static bool sideSeen = false;      // SIDE vu pendant la fermeture (option)
+static uint32_t forceAccMs   = 0;  // accumulation minute par minute (ouverture forcee)
+static uint32_t cadMs        = 0;  // dernier passage (cadence, millis)
+static uint16_t forceLeftMin = 0;  // minutes restantes avant ouverture forcee
+static bool     forcePending = false;  // echeance atteinte : ouverture des que possible
+static bool     forceInit    = false;  // compte a rebours initialise ?
 
 static void setPhase(uint8_t p) { AW.phase = p; t0 = millis(); }
 
@@ -50,8 +55,30 @@ void automationReset() {
   setPhase(AW_IDLE);
 }
 
+// Minutes restantes avant la prochaine ouverture forcee (0 = a l'echeance).
+uint16_t forceCountdown() { return forcePending ? 0 : forceLeftMin; }
+
 void automationTick() {
   uint32_t now = millis();
+
+  // Ouverture forcee periodique (NVS) : compte a rebours en minutes qui
+  // n'avance QUE pendant la periode d'ouverture autorisee (hors plage) et
+  // en mode auto. A l'echeance : ouverture des que la fenetre est au repos.
+  if (!forceInit) { forceInit = true; forceLeftMin = AW_force.period; cadMs = now; }
+  if (!AW_force.on) forcePending = false;    // desactivee : echeance annulee
+  if (cadMs == 0) cadMs = now;
+  if (AW.autoMode && AW_force.on && !nightBlocked()) {
+    forceAccMs += now - cadMs;
+    if (forceAccMs >= 60000UL) {
+      uint16_t m = (uint16_t)(forceAccMs / 60000UL);
+      forceAccMs -= (uint32_t)m * 60000UL;
+      if (forceLeftMin > m) forceLeftMin -= m;
+      else { forceLeftMin = 0; forcePending = true; }
+    }
+    if (forceLeftMin > AW_force.period)     // intervalle raccourci : immediat
+      forceLeftMin = AW_force.period;
+  }
+  cadMs = now;
 
   if (!AW.autoMode) {             // mode manuel : pas de sequence automatique
     if (AW.phase != AW_MANUAL) setPhase(AW_MANUAL);
@@ -61,14 +88,25 @@ void automationTick() {
 
   switch (AW.phase) {
 
-    case AW_IDLE:                 // 1. attente d'une presence SIDE
+    case AW_IDLE:                 // 1. attente : SIDE ou ouverture forcee
       AW.remain = 0;
+      // Ouverture forcee periodique arrivee a echeance : uniquement pendant
+      // la periode autorisee, fenetre au repos et SIDE non bloquant.
+      if (AW_force.on && forcePending && !nightBlocked() &&
+          !(sideSeen && AW_ignore.side)) {
+        forcePending = false;
+        forceLeftMin = AW_force.period;
+        setPhase(AW_PRE_OPEN);
+        break;
+      }
       if (!AW.pirSide) sideSeen = false;   // SIDE libere : detection reactivee
       // Option (NVS) : SIDE ignore pendant la fermeture -> une presence vue
       // pendant la course ne redeclenche pas l'ouverture ; il faut que SIDE
       // soit revenu inactif, puis une NOUVELLE detection.
-      else if (!(sideSeen && AW_ignore.side) && !nightBlocked())
+      else if (!(sideSeen && AW_ignore.side) && !nightBlocked()) {
+        forceLeftMin = AW_force.period;    // la cadence repart de zero
         setPhase(AW_PRE_OPEN);   // plage sans ouverture : pas de declenchement
+      }
       break;
 
     case AW_PRE_OPEN:             // delai presence SIDE -> ouverture

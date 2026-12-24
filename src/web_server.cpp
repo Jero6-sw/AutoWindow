@@ -32,6 +32,8 @@ void sendJson() {
   d["nightOn"]  = AW_night.on;    // plage sans ouverture
   d["nightBlk"] = nightBlocked(); // ouvertures interdites en ce moment
   d["hour"]     = timeHour();     // heure locale (255 = NTP pas encore synchro)
+  d["forceOn"]   = AW_force.on;      // ouverture forcee periodique
+  d["forceLeft"] = forceCountdown(); // minutes restantes (0 = due maintenant)
   JsonObject t = d.createNestedObject("times");
   t["preOpen"] = AW_times.preOpen;
   t["open"] = AW_times.open;
@@ -129,6 +131,8 @@ void handleSettingsGet() {
   d["nightOn"]   = AW_night.on;
   d["nightFrom"] = AW_night.from;
   d["nightTo"]   = AW_night.to;
+  d["forceOn"]     = AW_force.on;
+  d["forcePeriod"] = AW_force.period;
   String o;
   serializeJson(d, o);
   AW_server.send(200, "application/json", o);
@@ -155,6 +159,12 @@ void handleSettingsPost() {
     AW_night.from = clampU16(d["nightFrom"] | (long)AW_night.from, 0, 23);
     AW_night.to   = clampU16(d["nightTo"]   | (long)AW_night.to,   0, 23);
     nightSave();
+  }
+  // Ouverture forcee periodique : absente = inchangee.
+  if (!d["forceOn"].isNull() || !d["forcePeriod"].isNull()) {
+    AW_force.on     = (d["forceOn"]     | (int)AW_force.on)               != 0;
+    AW_force.period = clampU16(d["forcePeriod"] | (long)AW_force.period, 1, 1440);
+    forceSave();
   }
   AW_server.send(200, "application/json", "{}");
 }

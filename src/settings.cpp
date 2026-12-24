@@ -5,6 +5,7 @@
 AwTimes AW_times;   // definition ; declaree extern dans settings.h
 AwIgnore AW_ignore; // idem : options de detection pendant la fermeture
 AwNight AW_night;   // idem : plage sans ouverture (heures locales)
+AwForce AW_force;   // idem : ouverture forcee periodique (minutes)
 
 static Preferences awNvs;   // espace "awindow" : temps, mode, position
 
@@ -55,6 +56,20 @@ void nightSave() {
   awNvs.putBool("ngon",   AW_night.on);
   awNvs.putUChar("ngfrom", AW_night.from);
   awNvs.putUChar("ngto",   AW_night.to);
+  awNvs.end();
+}
+
+void forceLoad() {
+  awNvs.begin("awindow", true);
+  AW_force.on     = awNvs.getBool("fon", DEF_FORCE_ON != 0);
+  AW_force.period = awNvs.getUShort("fper", (uint16_t)DEF_FORCE_PERIOD);
+  awNvs.end();
+}
+
+void forceSave() {
+  awNvs.begin("awindow", false);
+  awNvs.putBool("fon", AW_force.on);
+  awNvs.putUShort("fper", AW_force.period);
   awNvs.end();
 }
 

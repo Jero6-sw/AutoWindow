@@ -5,7 +5,7 @@
  * Modules :
  *   config.h        brochage, polarites, temps par defaut, watchdog, AP WiFi
  *   peripherals.*   sorties verin (ON/OFF, UP/DN), capteurs AM312, position estimee
- *   settings.*      NVS : temps + mode + position + options + plage sans ouverture
+ *   settings.*      NVS : temps + mode + position + options + plage + ouverture forcee
  *   automation.*    machine a etats du mode automatique (non bloquante)
  *   history.*       historique horaire 24 h (ouvertures, minutes ouvertes, detections, watchdog)
  *   aw_time.*       heure NTP (SNTP, fuseau AW_TZ) pour la plage sans ouverture
@@ -73,6 +73,7 @@ void setup() {
   timesLoad();                 // variables de temps depuis la NVS
   ignoreLoad();                // options de detection pendant la fermeture
   nightLoad();                 // plage sans ouverture (heures locales)
+  forceLoad();                 // ouverture forcee periodique (minutes)
   histInit();                  // historique 24 h depuis la NVS
   awInit();                    // broches + etat de securite (verin coupe, dn)
 

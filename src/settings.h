@@ -41,8 +41,22 @@ void    timesLoad();              // NVS -> AW_times (defauts de config.h)
 void    timesSave();              // AW_times -> NVS
 void    ignoreLoad();             // NVS -> AW_ignore (defauts de config.h)
 void    ignoreSave();             // AW_ignore -> NVS
+// ---------- Ouverture forcee periodique (NVS, page web Reglages) ----------
+// Pendant la periode d'ouverture autorisee (hors plage sans ouverture), le
+// mode auto ouvre la fenetre une fois toutes les "period" minutes, meme sans
+// detection SIDE. Le compte a rebours n'avance ni pendant la plage ni en
+// mode manuel ; il repart a zero apres chaque ouverture. A l'echeance,
+// l'ouverture attend que la fenetre soit revenue au repos.
+struct AwForce {
+  bool     on;
+  uint16_t period;   // minutes (1..1440)
+};
+extern AwForce AW_force;
+
 void    nightLoad();              // NVS -> AW_night (defauts de config.h)
 void    nightSave();              // AW_night -> NVS
+void    forceLoad();              // NVS -> AW_force (defauts de config.h)
+void    forceSave();              // AW_force -> NVS
 bool    modeLoad();               // mode auto/manuel persiste
 void    modeSave(bool autoMode);
 uint8_t posLoad();                // position estimee archivee

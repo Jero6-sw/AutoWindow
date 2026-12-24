@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 // ---------- Identification ----------
-#define FW_VERSION   "1.2"
+#define FW_VERSION   "1.3"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 //   GPIO23 : ON/OFF    - alimentation du verin (0 = OFF, 1 = ON)
@@ -62,6 +62,14 @@
 #define DEF_NIGHT_ON     0
 #define DEF_NIGHT_FROM   22
 #define DEF_NIGHT_TO     6
+
+// ---------- Ouverture forcee periodique (NVS, page web Reglages) ----------
+// Pendant la periode d'ouverture autorisee (hors plage sans ouverture), le
+// mode auto ouvre la fenetre une fois toutes les DEF_FORCE_PERIOD minutes,
+// meme sans detection SIDE. Le compte a rebours n'avance que pendant la
+// periode autorisee ; il repart a zero apres chaque ouverture.
+#define DEF_FORCE_ON      0
+#define DEF_FORCE_PERIOD  30    // minutes (1..1440)
 
 // ---------- WiFi (AP de configuration, 1er demarrage uniquement) ----------
 // Des qu'un reseau est configure en NVS, l'AP est coupe (mode WIFI_STA).
