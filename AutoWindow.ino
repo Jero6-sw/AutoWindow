@@ -3,21 +3,25 @@
  * Firmware derive du banc de test tensiometre (voir historique Git).
  *
  * Modules :
- *   config.h        brochage, polarites, temps par defaut, AP WiFi
+ *   config.h        brochage, polarites, temps par defaut, watchdog, AP WiFi
  *   peripherals.*   sorties verin (ON/OFF, UP/DN), capteurs AM312, position estimee
  *   settings.*      NVS : variables de temps + mode + position
  *   automation.*    machine a etats du mode automatique (non bloquante)
+ *   history.*       historique horaire 24 h (ouvertures, detections) en NVS
  *   provision.*     NVS : WiFi + IP fixe (AP au 1er demarrage)
  *   web_server.*    serveur web + API REST
- *   www/            interface web dynamique (fenetre animee + compte a rebours)
+ *   www/            interface web dynamique (fenetre animee, historique, compte a rebours)
  */
 #include <LittleFS.h>
 #include <WiFi.h>
+#include <esp_task_wdt.h>
+#include <esp_system.h>
 
 #include "src/config.h"
 #include "src/peripherals.h"
 #include "src/settings.h"
 #include "src/automation.h"
+#include "src/history.h"
 #include "src/web_server.h"
 #include "src/provision.h"
 
@@ -45,9 +49,34 @@ static void printStaIp() {
   }
 }
 
+// ---------- Watchdog materiel ----------
+// Si loop() ne rend plus la main (blocage logiciel), le task watchdog
+// declenche un reset materiel au bout de WDT_TIMEOUT_S secondes.
+static void setupWatchdog() {
+#if defined(ESP_ARDUINO_VERSION_VAL) && (ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0))
+  esp_task_wdt_config_t cfg;
+  cfg.timeout_ms     = WDT_TIMEOUT_S * 1000;
+  cfg.idle_core_mask = 0;        // ne pas surveiller les taches idle
+  cfg.trigger_panic   = true;    // panic -> redemarrage
+  if (esp_task_wdt_init(&cfg) != ESP_OK) esp_task_wdt_reconfigure(&cfg);
+#else
+  esp_task_wdt_init(WDT_TIMEOUT_S, true);
+#endif
+  esp_task_wdt_add(NULL);       // surveille la tache loop()
+  Serial.printf("[AW] Watchdog actif : loop() bloque > %d s -> reset\n", WDT_TIMEOUT_S);
+}
+
 void setup() {
   Serial.begin(115200);
+
+  // Cause du dernier redemarrage (diagnostic watchdog/panique)
+  esp_reset_reason_t rr = esp_reset_reason();
+  if      (rr == ESP_RST_TASK_WDT) Serial.println("[AW] Demarrage apres WATCHDOG : loop() etait bloque, le soft a ete resete");
+  else if (rr == ESP_RST_PANIC)    Serial.println("[AW] Demarrage apres PANIC (exception logiciel)");
+  else if (rr == ESP_RST_POWERON)  Serial.println("[AW] Demarrage initial");
+
   timesLoad();                 // variables de temps depuis la NVS
+  histInit();                  // historique 24 h depuis la NVS
   awInit();                    // broches + etat de securite (verin coupe, dn)
 
   Serial.printf("[AW] v%s - mode %s\n", FW_VERSION, AW.autoMode ? "AUTO" : "MANUEL");
@@ -68,13 +97,16 @@ void setup() {
     Serial.println(WiFi.softAPIP());   // 192.168.4.1
   }
 
+  setupWatchdog();
   setupServer();
 }
 
 void loop() {
+  esp_task_wdt_reset();  // le loop tourne : on nourrit le watchdog
   AW_server.handleClient();
   awTick();          // capteurs AM312 + estimation de position
   automationTick();  // sequence du mode auto (jamais de delay/while ici)
-  manageNetwork();   // secours : reactiver l'AP si le STA reste injoignable
-  printStaIp();      // journal : adresse du serveur web en STA
+  histTick();        // historique 24 h : roulement horaire + sauvegarde NVS
+  manageNetwork();  // secours : reactiver l'AP si le STA reste injoignable
+  printStaIp();     // journal : adresse du serveur web en STA
 }

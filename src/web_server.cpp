@@ -3,6 +3,7 @@
 #include "peripherals.h"
 #include "settings.h"
 #include "automation.h"
+#include "history.h"
 #include "provision.h"
 
 #include <WiFi.h>
@@ -34,9 +35,32 @@ void sendJson() {
   d["uptime"] = (uint32_t)(millis() / 1000);
   d["rssi"] = WiFi.RSSI();
   d["chipTemp"] = AW.chipTempC;
+  d["vccmV"] = AW.vccmV;              // 0 = surveillance non cablee
   String o;
   serializeJson(d, o);
   AW_server.send(200, "application/json", o);
+}
+
+// ---------- GET /api/history : historique horaire 24 h ----------
+// Trois series de 24 valeurs, de la plus ancienne a l'heure courante.
+void handleHistory() {
+  StaticJsonDocument<2048> d;
+  JsonArray o = d.createNestedArray("open");
+  JsonArray s = d.createNestedArray("side");
+  JsonArray t = d.createNestedArray("top");
+  uint32_t to = 0, ts = 0, tt = 0;
+  for (int j = 0; j < 24; j++) {
+    uint8_t b = (AW_hist.idx + 1 + j) % 24;   // oldest first, courant en dernier
+    o.add(AW_hist.open[b]); to += AW_hist.open[b];
+    s.add(AW_hist.side[b]); ts += AW_hist.side[b];
+    t.add(AW_hist.top[b]);  tt += AW_hist.top[b];
+  }
+  d["openT"] = to;
+  d["sideT"] = ts;
+  d["topT"] = tt;
+  String out;
+  serializeJson(d, out);
+  AW_server.send(200, "application/json", out);
 }
 
 // ---------- POST /api/mode : bascule AUTO / MANUEL (persistee en NVS) ----------
@@ -139,6 +163,7 @@ void handleResetConfig() {
 
 void setupServer() {
   AW_server.on("/api/status",   HTTP_GET,  sendJson);
+  AW_server.on("/api/history",  HTTP_GET,  handleHistory);
   AW_server.on("/api/mode",    HTTP_POST, handleMode);
   AW_server.on("/api/actuator", HTTP_POST, handleActuator);
   AW_server.on("/api/settings", HTTP_GET,  handleSettingsGet);

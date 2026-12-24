@@ -3,7 +3,7 @@
 
 // ---------- Identification ----------
 // Version iterative : 0.1, 0.2, ... (passer en 1.0 quand le projet est stable).
-#define FW_VERSION   "0.2"
+#define FW_VERSION   "0.3"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 //   GPIO23 : ON/OFF    - alimentation du verin (0 = OFF, 1 = ON)
@@ -14,14 +14,25 @@
 
 // Capteurs de presence AM312 (sortie HIGH ~2 s a la detection, LOW au repos).
 // GPIO36/39 : ENTREE SEULE sur WROOM-32, ideal pour les capteurs.
-#define PIN_PIR_TOP   36   // presence TOP : securite (interdit la fermeture)
-#define PIN_PIR_SIDE  39   // presence SIDE : declenche l'ouverture
+#define PIN_PIR_TOP   39   // presence TOP : securite (interdit la fermeture)
+#define PIN_PIR_SIDE  36   // presence SIDE : declenche l'ouverture
 
 // ---------- Polarite des sorties (logique directe 0/1) ----------
 #define ON_LEVEL   HIGH   // GPIO23 : 1 = verin alimente
 #define OFF_LEVEL  LOW    // GPIO23 : 0 = verin coupe
 #define UP_LEVEL   LOW    // GPIO22 : 0 = ouverture
 #define DN_LEVEL   HIGH   // GPIO22 : 1 = fermeture
+
+// ---------- Tension d'alimentation (OPTIONNEL) ----------
+// Pont diviseur (ex. 100k/100k) entre l'alim 5 V et une entree ADC
+// (GPIO34 convient, entree seule). Mettre -1 si non cable : la page web
+// affiche alors « - » pour la tension.
+#define PIN_VCC_SENSE   -1   // ex. 34
+#define VCC_DIVIDER     2.0f  // Valim = Vgpio * VCC_DIVIDER
+
+// ---------- Watchdog ----------
+// loop() bloque plus de WDT_TIMEOUT_S secondes -> reset materiel de l'ESP32.
+#define WDT_TIMEOUT_S   12
 
 // ---------- Variables de temps par defaut (secondes) ----------
 // Toutes modifiables depuis la page web et persistees en NVS (settings.*).

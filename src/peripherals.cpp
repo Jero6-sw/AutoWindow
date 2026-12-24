@@ -1,6 +1,7 @@
 #include "peripherals.h"
 #include "config.h"
 #include "settings.h"
+#include "history.h"
 
 AwState AW;
 
@@ -10,6 +11,10 @@ void awInit() {
   pinMode(PIN_UPDN,  OUTPUT);
   pinMode(PIN_PIR_TOP,  INPUT);
   pinMode(PIN_PIR_SIDE, INPUT);
+#if PIN_VCC_SENSE >= 0
+  pinMode(PIN_VCC_SENSE, INPUT);                      // surveillance tension alim
+  analogSetPinAttenuation(PIN_VCC_SENSE, ADC_11db);  // pleine echelle au niveau GPIO
+#endif
   AW.pos = posLoad();              // position estimee archivee en NVS
   AW.autoMode = modeLoad();        // mode au dernier arret
   actuatorSet(false, false);       // repos : les DEUX GPIO a 0
@@ -19,6 +24,7 @@ void awInit() {
 // Aucun autre mecanisme : les deux sorties sont appliquees telles quelles,
 // independamment l'une de l'autre (test du cablage).
 void gpioSet(bool on, bool up) {
+  if (on && up && !AW.on) histCountOpen();   // nouvelle course d'ouverture
   AW.on = on;
   AW.up = up;
   digitalWrite(PIN_ONOFF, on ? ON_LEVEL : OFF_LEVEL);
@@ -30,6 +36,7 @@ void gpioSet(bool on, bool up) {
 // l'alimentation ; a la coupure, l'alimentation est retiree d'abord, puis
 // la direction revient au repos (GPIO22 = 0 = ouverture).
 void actuatorSet(bool on, bool up) {
+  if (on && up && !AW.on) histCountOpen();   // nouvelle course d'ouverture
   if (on) {
     digitalWrite(PIN_UPDN,  up ? UP_LEVEL : DN_LEVEL);
     digitalWrite(PIN_ONOFF, ON_LEVEL);
@@ -42,15 +49,22 @@ void actuatorSet(bool on, bool up) {
   AW.up = up;
 }
 
-// ---------- Capteurs + estimation de position (loop, non bloquant) ----------
+// ---------- Capteurs + position + diagnostics (loop, non bloquant) ----------
 void awTick() {
   static uint32_t lastMs = 0, lastDiagMs = 0;
+  static bool lastTop = false, lastSide = false;
   uint32_t now = millis();
   float dt = (lastMs == 0) ? 0 : (now - lastMs) / 1000.0f;
   lastMs = now;
 
   AW.pirTop  = digitalRead(PIN_PIR_TOP)  == HIGH;
   AW.pirSide = digitalRead(PIN_PIR_SIDE) == HIGH;
+
+  // Historique : detections comptees sur front montant
+  if (AW.pirSide && !lastSide) histCountSide();
+  if (AW.pirTop  && !lastTop)  histCountTop();
+  lastSide = AW.pirSide;
+  lastTop  = AW.pirTop;
 
   // Position estimee par integration du temps de course (0..100 %)
   if (AW.on && dt > 0) {
@@ -62,5 +76,10 @@ void awTick() {
   if (now - lastDiagMs >= 1000) {      // diagnostics 1 Hz
     lastDiagMs = now;
     AW.chipTempC = temperatureRead();
+#if PIN_VCC_SENSE >= 0
+    AW.vccmV = analogReadMilliVolts(PIN_VCC_SENSE) * VCC_DIVIDER;
+#else
+    AW.vccmV = 0;                      // surveillance non cablee
+#endif
   }
 }

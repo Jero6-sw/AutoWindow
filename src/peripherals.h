@@ -17,8 +17,8 @@ struct AwState {
   uint8_t phase = 0;
   // Secondes restantes de la phase en cours (affichage web)
   uint16_t remain = 0;
-  // Diagnostics
-  float chipTempC = 0;
+  // Diagnostics : temperature du chip, tension alim (mV, 0 = non cablee)
+  float chipTempC = 0, vccmV = 0;
 };
 
 extern AwState AW;
