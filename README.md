@@ -1,6 +1,6 @@
 # AutoWindow — vérin de fenêtre piloté par ESP32
 
-Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firmware du banc de test tensiomètre (voir l'historique Git). Mode manuel (test) et mode automatique piloté par deux capteurs de présence AM312, interface web dynamique (fenêtre animée + compte à rebours) et variables de temps persistées en NVS.
+Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firmware du banc de test tensiomètre (voir l'historique Git). Mode manuel (test) et mode automatique piloté par deux capteurs de présence AM312, interface web dynamique (fenêtre animée, historique 24 h, compte à rebours), variables de temps persistées en NVS et watchdog matériel.
 
 ## Brochage
 
@@ -8,12 +8,15 @@ Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firm
 | --- | --- | --- | --- |
 | ON/OFF | 23 | sortie | alimentation du vérin : 0 = OFF, 1 = ON |
 | Direction | 22 | sortie | ouverture/fermeture : 0 = ouverture (UP), 1 = fermeture (DN) |
-| présence_TOP | 36 | entrée | AM312 haut de fenêtre (sécurité anti-écrasement) |
-| présence_SIDE | 39 | entrée | AM312 côté (déclencheur de l'ouverture) |
+| présence_TOP | 39 | entrée | AM312 haut de fenêtre (sécurité anti-écrasement) |
+| présence_SIDE | 36 | entrée | AM312 côté (déclencheur de l'ouverture) |
+| alim (option) | 34 | entrée | pont diviseur 100k/100k pour mesurer la tension d'alim |
 
-Brochage pensé pour l'**ESP32-WROOM-32** : les GPIO 36/39 sont en entrée seule sur cette carte, parfaits pour les AM312 ; les sorties du vérin sont sur GPIO 22/23, des sorties standard. Aucune broche de strapping n'est utilisée.
+Brochage pensé pour l'**ESP32-WROOM-32** : les GPIO 36/39 sont en entrée seule sur cette carte, parfaits pour les AM312 ; les sorties du vérin sont sur GPIO 22/23. Aucune broche de strapping n'est utilisée.
 
 **Au repos (vérin coupé), les DEUX GPIO de sortie sont à 0.** En mode automatique, la direction est stabilisée avant la mise sous tension et retombe à 0 dès la coupure.
+
+La mesure de tension est optionnelle : câbler un pont diviseur (ex. 100k/100k) entre le 5 V et le GPIO34, puis mettre `PIN_VCC_SENSE 34` dans src/config.h (`VCC_DIVIDER 2.0` pour un pont moitié/moitié). Sans câblage, la page affiche « — ».
 
 ## Mode automatique
 
@@ -29,6 +32,20 @@ Le capteur TOP n'interrompt que la fermeture ; l'ouverture n'est jamais bloquée
 
 Deux boutons sur la page web qui écrivent **directement les GPIO, sans autre mécanisme** : **ON/OFF** (GPIO23) et **UP/DN** (GPIO22, 0 = ouverture, 1 = fermeture). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL remet les deux GPIO au repos (0/0).
 
+## Historique 24 h
+
+Compteurs par tranche d'une heure sur 24 tranches glissantes, affichés en graphique sur la page web :
+
+- **ouvertures** : courses démarrées en direction ouverture (auto et manuel) ;
+- **détections SIDE** : fronts montants du capteur GPIO36 ;
+- **détections TOP** : fronts montants du capteur GPIO39.
+
+L'historique est **conservé en NVS** (espace « awindow », clé « hist ») : il survit aux redémarrages et aux resets watchdog. Sauvegarde au roulement horaire et au plus toutes les 60 s en cas d'événement (pas d'usure prématurée de la flash).
+
+## Watchdog matériel
+
+Un task watchdog surveille la tâche loop() : si le firmware se bloque plus de **12 s** (WDT_TIMEOUT_S dans src/config.h), l'ESP32 est **réinitialisé matériellement**. La cause du dernier redémarrage est affichée dans le moniteur série au boot (« Demarrage apres WATCHDOG » ou « PANIC »).
+
 ## Variables de temps (NVS)
 
 Toutes les durées sont stockées en NVS (Preferences, espace « awindow ») et modifiables depuis la page web (⏱ Réglages) :
@@ -41,12 +58,14 @@ Toutes les durées sont stockées en NVS (Preferences, espace « awindow ») et 
 | close | 15 s | 1-600 | durée de la course de fermeture |
 | resume | 60 s | 1-7200 | TOP inactif → reprise de la fermeture |
 
-Le mode (auto/manuel) et la position estimée de la fenêtre sont également persistés. La NVS n'est écrite qu'aux événements rares (sauvegarde des réglages, fin de course, changement de mode) : pas d'usure prématurée de la flash.
+Le mode (auto/manuel) et la position estimée de la fenêtre sont également persistés.
 
 ## Interface web
 
 - fenêtre animée (vue de côté : vantail + vérin), état des capteurs TOP / SIDE ;
 - phase en cours et **compte à rebours** avec barre de progression ;
+- bandeau système : temps de fonctionnement, tension d'alim (si câblée), température du chip, puissance WiFi (RSSI) ;
+- **historique 24 h** : ouvertures et détections par tranche horaire (graphique) ;
 - commandes de test ON/OFF + UP/DN (écriture directe des GPIO), bascule AUTO / MANUEL ;
 - réglage des variables de temps (NVS) ;
 - configuration WiFi (NVS) : au 1er démarrage, AP **AutoWindow** (192.168.4.1) ; dès qu'un réseau est configuré, l'AP est coupé (réactivé en secours après 60 s d'échec STA).
@@ -55,7 +74,8 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 | Endpoint | Méthode | Rôle |
 | --- | --- | --- |
-| /api/status | GET | statut temps réel (capteurs, sorties, phase, reste, temps) |
+| /api/status | GET | statut temps réel (capteurs, sorties, phase, reste, temps, système) |
+| /api/history | GET | historique 24 h : 3 séries de 24 compteurs + totaux |
 | /api/mode | POST | bascule auto/manuel, corps : {"auto": true/false} |
 | /api/actuator | POST | test : {"key": "on" ou "up", "value": 0/1} — refusé (409) en mode auto |
 | /api/settings | GET/POST | variables de temps (NVS) |
@@ -73,10 +93,11 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 | Fichier | Fonction |
 | --- | --- |
-| AutoWindow.ino | Point d'entrée : setup/loop, WiFi (STA + AP de secours) |
-| src/config.h | Brochage, polarités, temps par défaut, AP |
-| src/peripherals.* | GPIO vérin (commande auto sécurisée + mode test direct), capteurs AM312, estimation de position |
+| AutoWindow.ino | Point d'entrée : setup/loop, WiFi, watchdog matériel |
+| src/config.h | Brochage, polarités, temps par défaut, watchdog, AP |
+| src/peripherals.* | GPIO vérin (commande auto sécurisée + mode test direct), capteurs AM312, estimation de position, tension/température |
 | src/settings.* | NVS : variables de temps, mode, position |
+| src/history.* | Historique horaire 24 h (ouvertures, détections) persisté en NVS |
 | src/automation.* | Machine à états du mode auto (non bloquante) |
 | src/provision.* | NVS : WiFi + IP fixe, mode AP |
 | src/web_server.* | Serveur web + API REST |
@@ -84,5 +105,6 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 ## Versions
 
+- **0.3** — capteurs inversés : TOP sur GPIO39, SIDE sur GPIO36 ; historique 24 h (ouvertures + détections TOP/SIDE) en graphique, persisté en NVS ; bandeau système (fonctionnement, tension alim optionnelle GPIO34, température chip, RSSI WiFi) ; watchdog matériel 12 s avec diagnostic de la cause de reset au boot.
 - **0.2** — brochage réel : GPIO23 = ON/OFF (0 = OFF, 1 = ON), GPIO22 = direction (0 = ouverture, 1 = fermeture) ; mode manuel = mode test à écriture directe des GPIO ; repos = les deux GPIO à 0.
 - **0.1** — logique de direction permutée (repos = UP), relais de direction au repos quand le vérin est coupé.

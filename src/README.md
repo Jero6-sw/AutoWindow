@@ -4,13 +4,14 @@ Firmware ESP32 (Arduino IDE / PlatformIO) de gestion d'un vérin de fenêtre. Le
 
 | Fichier | Fonction |
 | --- | --- |
-| config.h | Brochage (vérin ON/OFF + UP/DN, capteurs AM312 TOP/SIDE), polarités, temps par défaut, AP WiFi |
-| peripherals.h/.cpp | Sorties du vérin (ordre de commande prudent : direction stabilisée avant alimentation), lecture des capteurs AM312, estimation de la position de la fenêtre |
+| config.h | Brochage (vérin ON/OFF GPIO23 + direction GPIO22, capteurs AM312 TOP GPIO39 / SIDE GPIO36), polarités, temps par défaut, watchdog, AP WiFi |
+| peripherals.h/.cpp | Sorties du vérin (commande auto sécurisée + mode test à écriture directe des GPIO), lecture des capteurs AM312, estimation de la position, tension d'alim et température chip |
 | settings.h/.cpp | NVS (Preferences, espace « awindow ») : variables de temps, mode auto/manuel, position estimée |
+| history.h/.cpp | Historique horaire 24 h : compteurs d'ouvertures et de détections TOP/SIDE par tranche d'une heure, persistés en NVS (clé « hist ») |
 | automation.h/.cpp | Machine à états non bloquante du mode automatique (déclenchement SIDE, ouverture, attente, fermeture, sécurité TOP) |
 | provision.h/.cpp | NVS (espace « awnet ») : WiFi + IP fixe saisis au 1er démarrage via l'AP ; AP coupé dès qu'un réseau est configuré |
-| web_server.h/.cpp | Serveur web + API REST (/api/status, /api/mode, /api/actuator, /api/settings, /api/wifi, /api/config, /api/reset) |
-| ../data/www/index.html | Interface web dynamique : fenêtre animée, capteurs, compte à rebours, réglages NVS |
+| web_server.h/.cpp | Serveur web + API REST (/api/status, /api/history, /api/mode, /api/actuator, /api/settings, /api/wifi, /api/config, /api/reset) |
+| ../data/www/index.html | Interface web dynamique : fenêtre animée, historique 24 h, capteurs, compte à rebours, réglages NVS |
 
 ## Dépendance
 
@@ -18,6 +19,6 @@ Firmware ESP32 (Arduino IDE / PlatformIO) de gestion d'un vérin de fenêtre. Le
 
 ## Notes
 
-- La NVS est écrite uniquement aux événements rares (sauvegarde des réglages, fin de course, changement de mode) : pas d'usure prématurée de la flash.
-- Aucun appel bloquant (delay/while) dans loop() : la machine à états est pilotée par millis(), le serveur web reste réactif pendant les courses.
-- La séquence du mode auto est décrite dans le README racine ; les libellés des phases (AW_PHASES) alimentent directement l'affichage web.
+- Aucun appel bloquant (delay/while) dans loop() : la machine à états est pilotée par millis() et le watchdog (12 s) est nourri à chaque tour.
+- La NVS est écrite uniquement aux événements rares (réglages, fin de course, changement de mode, roulement horaire de l'historique) : pas d'usure prématurée de la flash.
+- La mesure de tension d'alim est optionnelle : PIN_VCC_SENSE = -1 par défaut ; câbler un pont 100k/100k sur GPIO34 et mettre 34 pour l'activer.
