@@ -1,0 +1,116 @@
+#include "automation.h"
+#include "config.h"
+#include "settings.h"
+
+const char* const AW_PHASES[] = {
+  "Repos", "Ouverture imminente", "Ouverture", "Fenêtre ouverte",
+  "Fermeture", "Sécurité présence TOP", "Manuel"
+};
+
+static uint32_t t0 = 0;            // debut de la phase courante (ms)
+static uint32_t closeLeftMs = 0;   // temps de fermeture restant (ms)
+static uint32_t topClearMs = 0;    // TOP inactif depuis (0 = encore actif)
+
+static void setPhase(uint8_t p) { AW.phase = p; t0 = millis(); }
+
+// Restant (s) d'un delai de secs secondes demarre a t0.
+static uint16_t remainOf(uint16_t secs) {
+  uint32_t e = millis() - t0, d = (uint32_t)secs * 1000UL;
+  return (e >= d) ? 0 : (uint16_t)((d - e + 999UL) / 1000UL);
+}
+
+// Demarre ou reprend une course de fermeture (up/dn = dn, on/off = on).
+// closeLeftMs est positionne par l'appelant : course complete ou restant.
+static void startClosing() {
+  actuatorSet(true, false);
+  setPhase(AW_CLOSING);
+}
+
+// Retour au repos : verin coupe (changement de mode, securite).
+void automationReset() {
+  actuatorSet(false, false);      // on/off = off, up/dn = dn
+  closeLeftMs = 0;
+  topClearMs = 0;
+  setPhase(AW_IDLE);
+}
+
+void automationTick() {
+  uint32_t now = millis();
+
+  if (!AW.autoMode) {             // mode manuel : pas de sequence automatique
+    if (AW.phase != AW_MANUAL) setPhase(AW_MANUAL);
+    AW.remain = 0;
+    return;
+  }
+
+  switch (AW.phase) {
+
+    case AW_IDLE:                 // 1. attente d'une presence SIDE
+      AW.remain = 0;
+      if (AW.pirSide) setPhase(AW_PRE_OPEN);
+      break;
+
+    case AW_PRE_OPEN:             // delai presence SIDE -> ouverture
+      AW.remain = remainOf(AW_times.preOpen);
+      if (AW.remain == 0) {
+        actuatorSet(true, true);  // up/dn = up, on/off = on
+        setPhase(AW_OPENING);
+      }
+      break;
+
+    case AW_OPENING:              // course d'ouverture
+      AW.remain = remainOf(AW_times.open);
+      if (AW.remain == 0) {
+        actuatorSet(false, true); // on/off = off (direction laissee sur up)
+        setPhase(AW_OPEN_HOLD);
+      }
+      break;
+
+    case AW_OPEN_HOLD:            // fenetre ouverte
+      if (AW.pirSide) t0 = now;   // nouvelle presence : attente rearmee
+      AW.remain = remainOf(AW_times.waitClose);
+      if (AW.remain == 0) {
+        closeLeftMs = (uint32_t)AW_times.close * 1000UL;
+        if (AW.pirTop) {          // TOP actif : fermeture interdite
+          actuatorSet(false, false);
+          topClearMs = 0;
+          setPhase(AW_TOP_WAIT);
+        } else startClosing();
+      }
+      break;
+
+    case AW_CLOSING: {            // course de fermeture
+      if (AW.pirTop) {            // securite : coupure immediate
+        uint32_t e = now - t0;
+        closeLeftMs = (e >= closeLeftMs) ? 0 : closeLeftMs - e;
+        actuatorSet(false, false);            // on/off = off, up/dn = dn
+        topClearMs = 0;
+        setPhase(AW_TOP_WAIT);
+        break;
+      }
+      uint32_t e = now - t0;
+      if (e >= closeLeftMs) {     // fermeture terminee
+        actuatorSet(false, false);            // on/off = off, up/dn = dn
+        setPhase(AW_IDLE);
+      } else {
+        AW.remain = (uint16_t)((closeLeftMs - e + 999UL) / 1000UL);
+      }
+      break;
+    }
+
+    case AW_TOP_WAIT:             // TOP actif : verin coupe, attente degagement
+      if (AW.pirTop) topClearMs = 0;
+      else if (topClearMs == 0) topClearMs = now;
+      if (topClearMs == 0) { AW.remain = 0; break; }
+      {
+        uint32_t e = now - topClearMs, d = (uint32_t)AW_times.resume * 1000UL;
+        if (e >= d) startClosing();            // finir la fermeture (restant)
+        else AW.remain = (uint16_t)((d - e + 999UL) / 1000UL);
+      }
+      break;
+
+    default:
+      automationReset();
+      break;
+  }
+}

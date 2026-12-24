@@ -3,10 +3,8 @@
 
 #include <WebServer.h>
 
-// Instance du serveur web propre au banc. Prefixe BPB_ : ne pas confondre
-// avec le type generique WebServer de la librairie ESP32.
-// ATTENTION : c'est une VARIABLE, pas une fonction -> pas de parentheses.
-extern WebServer BPB_WebServer;
+// Instance du serveur web AutoWindow (VARIABLE, pas une fonction).
+extern WebServer AW_server;
 
 void setupServer();   // endpoints REST + fichiers statiques (LittleFS /www)
 
