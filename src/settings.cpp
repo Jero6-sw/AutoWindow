@@ -3,6 +3,7 @@
 #include <Preferences.h>
 
 AwTimes AW_times;   // definition ; declaree extern dans settings.h
+AwIgnore AW_ignore; // idem : options de detection pendant la fermeture
 
 static Preferences awNvs;   // espace "awindow" : temps, mode, position
 
@@ -23,6 +24,20 @@ void timesSave() {
   awNvs.putUShort("twait",  AW_times.waitClose);
   awNvs.putUShort("tclose", AW_times.close);
   awNvs.putUShort("tres",   AW_times.resume);
+  awNvs.end();
+}
+
+void ignoreLoad() {
+  awNvs.begin("awindow", true);
+  AW_ignore.top  = awNvs.getBool("igtop",  DEF_IGN_TOP  != 0);
+  AW_ignore.side = awNvs.getBool("igside", DEF_IGN_SIDE != 0);
+  awNvs.end();
+}
+
+void ignoreSave() {
+  awNvs.begin("awindow", false);
+  awNvs.putBool("igtop",  AW_ignore.top);
+  awNvs.putBool("igside", AW_ignore.side);
   awNvs.end();
 }
 

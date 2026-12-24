@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 // ---------- Identification ----------
-#define FW_VERSION   "1.0"
+#define FW_VERSION   "1.1"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 //   GPIO23 : ON/OFF    - alimentation du verin (0 = OFF, 1 = ON)
@@ -40,6 +40,17 @@
 #define DEF_T_WAITCLOSE  60    // fenetre ouverte -> controle du capteur TOP
 #define DEF_T_CLOSE      15    // duree de la course de fermeture
 #define DEF_T_RESUME     60    // TOP redevenu inactif -> reprise fermeture
+
+// ---------- Detection des capteurs pendant la fermeture (NVS) ----------
+// Cases a cocher de la page web (onglet Reglages), persistees dans l'espace
+// "awindow" (settings.*). Defauts ci-dessous, pris au 1er demarrage.
+//   ignTop  : TOP ignore pendant toute la fermeture -> la securite
+//             anti-ecrasement est DESACTIVEE (a utiliser avec prudence).
+//   ignSide : SIDE ignore pendant la fermeture -> une presence vue pendant
+//             la course ne redeclenche pas l'ouverture : il faut que SIDE
+//             soit revenu inactif, puis une nouvelle detection.
+#define DEF_IGN_TOP     0
+#define DEF_IGN_SIDE    0
 
 // ---------- WiFi (AP de configuration, 1er demarrage uniquement) ----------
 // Des qu'un reseau est configure en NVS, l'AP est coupe (mode WIFI_STA).

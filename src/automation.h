@@ -14,6 +14,13 @@
 //     (on/off = off), attendre TOP inactif puis resume secondes, et finir
 //     la fermeture (temps de course restant).
 // NB : le capteur TOP n'interrompt que la fermeture.
+// Options NVS (page web Reglages) :
+//   AW_ignore.top  : TOP ignore pendant toute la fermeture -> pas de coupure
+//                    ni d'attente, la securite anti-ecrasement est coupee.
+//   AW_ignore.side : SIDE ignore pendant la fermeture -> une presence vue
+//                    pendant la course ne redeclenche pas l'ouverture apres
+//                    la fin de course ; il faut que SIDE revienne inactif,
+//                    puis une nouvelle detection.
 
 enum AwPhase : uint8_t {
   AW_IDLE = 0,    // repos (fenetre fermee)

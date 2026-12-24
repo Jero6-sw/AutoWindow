@@ -5,7 +5,7 @@
  * Modules :
  *   config.h        brochage, polarites, temps par defaut, watchdog, AP WiFi
  *   peripherals.*   sorties verin (ON/OFF, UP/DN), capteurs AM312, position estimee
- *   settings.*      NVS : variables de temps + mode + position
+ *   settings.*      NVS : temps + mode + position + options de detection
  *   automation.*    machine a etats du mode automatique (non bloquante)
  *   history.*       historique horaire 24 h (ouvertures, detections, watchdog)
  *   provision.*     NVS : WiFi + IP fixe (AP au 1er demarrage)
@@ -69,6 +69,7 @@ static void setupWatchdog() {
 void setup() {
   Serial.begin(115200);
   timesLoad();                 // variables de temps depuis la NVS
+  ignoreLoad();                // options de detection pendant la fermeture
   histInit();                  // historique 24 h depuis la NVS
   awInit();                    // broches + etat de securite (verin coupe, dn)
 

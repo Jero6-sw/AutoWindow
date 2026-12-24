@@ -10,6 +10,7 @@ const char* const AW_PHASES[] = {
 static uint32_t t0 = 0;            // debut de la phase courante (ms)
 static uint32_t closeLeftMs = 0;   // temps de fermeture restant (ms)
 static uint32_t topClearMs = 0;    // TOP inactif depuis (0 = encore actif)
+static bool sideSeen = false;      // SIDE vu pendant la fermeture (option)
 
 static void setPhase(uint8_t p) { AW.phase = p; t0 = millis(); }
 
@@ -31,6 +32,7 @@ void automationReset() {
   actuatorSet(false, false);      // on/off = off, up/dn = dn
   closeLeftMs = 0;
   topClearMs = 0;
+  sideSeen = false;
   setPhase(AW_IDLE);
 }
 
@@ -47,7 +49,11 @@ void automationTick() {
 
     case AW_IDLE:                 // 1. attente d'une presence SIDE
       AW.remain = 0;
-      if (AW.pirSide) setPhase(AW_PRE_OPEN);
+      if (!AW.pirSide) sideSeen = false;   // SIDE libere : detection reactivee
+      // Option (NVS) : SIDE ignore pendant la fermeture -> une presence vue
+      // pendant la course ne redeclenche pas l'ouverture ; il faut que SIDE
+      // soit revenu inactif, puis une NOUVELLE detection.
+      else if (!(sideSeen && AW_ignore.side)) setPhase(AW_PRE_OPEN);
       break;
 
     case AW_PRE_OPEN:             // delai presence SIDE -> ouverture
@@ -71,16 +77,17 @@ void automationTick() {
       AW.remain = remainOf(AW_times.waitClose);
       if (AW.remain == 0) {
         closeLeftMs = (uint32_t)AW_times.close * 1000UL;
-        if (AW.pirTop) {          // TOP actif : fermeture interdite
+        if (AW.pirTop && !AW_ignore.top) {  // TOP actif : fermeture interdite
           actuatorSet(false, false);
           topClearMs = 0;
           setPhase(AW_TOP_WAIT);
-        } else startClosing();
+        } else startClosing();   // TOP inactif ou ignore (option NVS)
       }
       break;
 
     case AW_CLOSING: {            // course de fermeture
-      if (AW.pirTop) {            // securite : coupure immediate
+      if (AW_ignore.side && AW.pirSide) sideSeen = true;  // memorise (option)
+      if (AW.pirTop && !AW_ignore.top) {  // securite : coupure immediate
         uint32_t e = now - t0;
         closeLeftMs = (e >= closeLeftMs) ? 0 : closeLeftMs - e;
         actuatorSet(false, false);            // on/off = off, up/dn = dn
@@ -99,6 +106,10 @@ void automationTick() {
     }
 
     case AW_TOP_WAIT:             // TOP actif : verin coupe, attente degagement
+      if (AW_ignore.top) {        // option active pendant l'attente : reprise
+        startClosing();
+        break;
+      }
       if (AW.pirTop) topClearMs = 0;
       else if (topClearMs == 0) topClearMs = now;
       if (topClearMs == 0) { AW.remain = 0; break; }

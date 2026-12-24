@@ -26,6 +26,8 @@ void sendJson() {
   d["up"] = AW.up;
   d["pos"] = AW.pos;
   d["remain"] = AW.remain;
+  d["ignTop"]  = AW_ignore.top;   // options de detection pendant la fermeture
+  d["ignSide"] = AW_ignore.side;
   JsonObject t = d.createNestedObject("times");
   t["preOpen"] = AW_times.preOpen;
   t["open"] = AW_times.open;
@@ -115,6 +117,8 @@ void handleSettingsGet() {
   d["waitClose"] = AW_times.waitClose;
   d["close"] = AW_times.close;
   d["resume"] = AW_times.resume;
+  d["ignTop"]  = AW_ignore.top;   // options de detection pendant la fermeture
+  d["ignSide"] = AW_ignore.side;
   String o;
   serializeJson(d, o);
   AW_server.send(200, "application/json", o);
@@ -129,6 +133,12 @@ void handleSettingsPost() {
   AW_times.close     = clampU16(d["close"]     | (long)AW_times.close,     1, 600);
   AW_times.resume    = clampU16(d["resume"]    | (long)AW_times.resume,    1, 7200);
   timesSave();
+  // Cases a cocher de detection pendant la fermeture : absentes = inchangees.
+  if (!d["ignTop"].isNull() || !d["ignSide"].isNull()) {
+    AW_ignore.top  = (d["ignTop"]  | (int)AW_ignore.top)  != 0;
+    AW_ignore.side = (d["ignSide"] | (int)AW_ignore.side) != 0;
+    ignoreSave();
+  }
   AW_server.send(200, "application/json", "{}");
 }
 

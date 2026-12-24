@@ -14,8 +14,21 @@ struct AwTimes {
 };
 extern AwTimes AW_times;
 
+// ---------- Detection pendant la fermeture (NVS, page web Reglages) ----------
+//   top  : TOP ignore pendant la fermeture (securite anti-ecrasement coupee)
+//   side : SIDE ignore pendant la fermeture : une presence vue pendant la
+//          course ne redeclenche PAS l'ouverture ; SIDE doit d'abord revenir
+//          inactif, puis une nouvelle detection relance le cycle.
+struct AwIgnore {
+  bool top;
+  bool side;
+};
+extern AwIgnore AW_ignore;
+
 void    timesLoad();              // NVS -> AW_times (defauts de config.h)
 void    timesSave();              // AW_times -> NVS
+void    ignoreLoad();             // NVS -> AW_ignore (defauts de config.h)
+void    ignoreSave();             // AW_ignore -> NVS
 bool    modeLoad();               // mode auto/manuel persiste
 void    modeSave(bool autoMode);
 uint8_t posLoad();                // position estimee archivee
