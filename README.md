@@ -16,7 +16,7 @@ Brochage pensé pour l'**ESP32-WROOM-32** : les GPIO 36/39 sont en entrée seule
 
 **Au repos (vérin coupé), les DEUX GPIO de sortie sont à 0.** En mode automatique, la direction est stabilisée avant la mise sous tension et retombe à 0 dès la coupure.
 
-La mesure de tension est optionnelle : câbler un pont diviseur (ex. 100k/100k) entre le 5 V et le GPIO34, puis mettre `PIN_VCC_SENSE 34` dans src/config.h (`VCC_DIVIDER 2.0` pour un pont moitié/moitié). Sans câblage, la page affiche « — ».
+La mesure de tension est optionnelle : câbler un pont diviseur (ex. 100k/100k) entre le 5 V et le GPIO34, puis mettre PIN_VCC_SENSE 34 dans src/config.h (VCC_DIVIDER 2.0 pour un pont moitié/moitié). Sans câblage, la page affiche « — ».
 
 ## Mode automatique
 
@@ -38,13 +38,21 @@ Compteurs par tranche d'une heure sur 24 tranches glissantes, affichés en graph
 
 - **ouvertures** : courses démarrées en direction ouverture (auto et manuel) ;
 - **détections SIDE** : fronts montants du capteur GPIO36 ;
-- **détections TOP** : fronts montants du capteur GPIO39.
+- **détections TOP** : fronts montants du capteur GPIO39 ;
+- **resets watchdog** : redémarrages consécutifs à un blocage logiciel.
 
-L'historique est **conservé en NVS** (espace « awindow », clé « hist ») : il survit aux redémarrages et aux resets watchdog. Sauvegarde au roulement horaire et au plus toutes les 60 s en cas d'événement (pas d'usure prématurée de la flash).
+**Anti-usure flash** : les compteurs vivent en RAM et l'historique n'est écrit en NVS qu'**une fois toutes les 6 heures**, avec deux exceptions qui écrivent immédiatement : un **reset watchdog** (le compteur watchdog doit être fiable) et la sauvegarde explicite. Un redémarrage normal peut donc perdre au plus 6 h de compteurs horaires.
 
 ## Watchdog matériel
 
-Un task watchdog surveille la tâche loop() : si le firmware se bloque plus de **12 s** (WDT_TIMEOUT_S dans src/config.h), l'ESP32 est **réinitialisé matériellement**. La cause du dernier redémarrage est affichée dans le moniteur série au boot (« Demarrage apres WATCHDOG » ou « PANIC »).
+Un task watchdog surveille la tâche loop() : si le firmware se bloque plus de **12 s** (WDT_TIMEOUT_S dans src/config.h), l'ESP32 est **réinitialisé matériellement**. Au boot suivant :
+
+- l'événement est compté dans l'historique horaire (série « Resets watchdog » du graphique) ;
+- le **compteur total non volatile** (NVS, clé « wdtcnt ») est incrémenté et écrit immédiatement ;
+- l'historique est sauvegardé immédiatement en NVS ;
+- le moniteur série affiche « Demarrage apres WATCHDOG » (ou « PANIC » pour une exception).
+
+Le compteur total est affiché dans l'onglet ⏱ Réglages et peut être **mis à zéro** depuis cette page (POST /api/wdtreset).
 
 ## Variables de temps (NVS)
 
@@ -65,9 +73,9 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 - fenêtre animée (vue de côté : vantail + vérin), état des capteurs TOP / SIDE ;
 - phase en cours et **compte à rebours** avec barre de progression ;
 - bandeau système : temps de fonctionnement, tension d'alim (si câblée), température du chip, puissance WiFi (RSSI) ;
-- **historique 24 h** : ouvertures et détections par tranche horaire (graphique) ;
+- **historique 24 h** : ouvertures, détections TOP/SIDE et resets watchdog par tranche horaire (graphique) + totaux ;
 - commandes de test ON/OFF + UP/DN (écriture directe des GPIO), bascule AUTO / MANUEL ;
-- réglage des variables de temps (NVS) ;
+- réglage des variables de temps (NVS), compteur watchdog avec remise à zéro ;
 - configuration WiFi (NVS) : au 1er démarrage, AP **AutoWindow** (192.168.4.1) ; dès qu'un réseau est configuré, l'AP est coupé (réactivé en secours après 60 s d'échec STA).
 
 ## API REST
@@ -75,10 +83,11 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 | Endpoint | Méthode | Rôle |
 | --- | --- | --- |
 | /api/status | GET | statut temps réel (capteurs, sorties, phase, reste, temps, système) |
-| /api/history | GET | historique 24 h : 3 séries de 24 compteurs + totaux |
+| /api/history | GET | historique 24 h : 4 séries de 24 compteurs + totaux + compteur watchdog |
 | /api/mode | POST | bascule auto/manuel, corps : {"auto": true/false} |
 | /api/actuator | POST | test : {"key": "on" ou "up", "value": 0/1} — refusé (409) en mode auto |
 | /api/settings | GET/POST | variables de temps (NVS) |
+| /api/wdtreset | POST | remise à zéro du compteur watchdog non volatile |
 | /api/wifi | POST | config réseau → NVS + redémarrage |
 | /api/config | GET | config NVS en cours (sans mot de passe) |
 | /api/reset | POST | efface la NVS réseau → mode AP |
@@ -93,11 +102,11 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 | Fichier | Fonction |
 | --- | --- |
-| AutoWindow.ino | Point d'entrée : setup/loop, WiFi, watchdog matériel |
+| AutoWindow.ino | Point d'entrée : setup/loop, WiFi, watchdog matériel, comptage post-watchdog |
 | src/config.h | Brochage, polarités, temps par défaut, watchdog, AP |
 | src/peripherals.* | GPIO vérin (commande auto sécurisée + mode test direct), capteurs AM312, estimation de position, tension/température |
 | src/settings.* | NVS : variables de temps, mode, position |
-| src/history.* | Historique horaire 24 h (ouvertures, détections) persisté en NVS |
+| src/history.* | Historique horaire 24 h (ouvertures, détections, watchdog) + compteur watchdog non volatile, NVS 1×/6 h |
 | src/automation.* | Machine à états du mode auto (non bloquante) |
 | src/provision.* | NVS : WiFi + IP fixe, mode AP |
 | src/web_server.* | Serveur web + API REST |
@@ -105,6 +114,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 ## Versions
 
+- **1.0** — resets watchdog comptés dans l'historique (4e série du graphique) ; compteur watchdog total non volatile, écrit immédiatement à chaque reset, remisable à zéro dans l'onglet Réglages ; sauvegarde NVS de l'historique limitée à 1 fois / 6 h (anti-usure flash), avec écriture immédiate après un reset watchdog.
 - **0.3** — capteurs inversés : TOP sur GPIO39, SIDE sur GPIO36 ; historique 24 h (ouvertures + détections TOP/SIDE) en graphique, persisté en NVS ; bandeau système (fonctionnement, tension alim optionnelle GPIO34, température chip, RSSI WiFi) ; watchdog matériel 12 s avec diagnostic de la cause de reset au boot.
 - **0.2** — brochage réel : GPIO23 = ON/OFF (0 = OFF, 1 = ON), GPIO22 = direction (0 = ouverture, 1 = fermeture) ; mode manuel = mode test à écriture directe des GPIO ; repos = les deux GPIO à 0.
 - **0.1** — logique de direction permutée (repos = UP), relais de direction au repos quand le vérin est coupé.

@@ -109,9 +109,10 @@
   <div class="card">
     <h2>Historique 24 h <span id="histTot" class="note" style="font-size:.85rem"></span></h2>
     <div id="histCharts"></div>
-    <p class="note">Compteurs par tranche d'une heure (24 tranches glissantes), conservés en NVS
-    à travers les redémarrages. Survolez une barre pour voir la valeur. Watchdog actif :
-    un blocage logiciel de plus de 12 s déclenche un reset.</p>
+    <p class="note">Compteurs par tranche d'une heure (24 tranches glissantes). L'historique est
+    écrit en NVS une fois toutes les 6 heures (anti-usure flash) et immédiatement après un reset
+    watchdog. Un redémarrage normal peut donc perdre au plus 6 h de compteurs. Survolez une barre
+    pour voir la valeur.</p>
   </div>
 
   <div class="card">
@@ -153,6 +154,17 @@
     </div>
     <p class="note">Ces durées pilotent la machine à états du mode automatique. Elles sont
     conservées après redémarrage (Preferences, espace « awindow »).</p>
+  </div>
+  <div class="card">
+    <h2>Watchdog</h2>
+    <div class="row">
+      <span class="note" id="wdtTxt">Resets watchdog depuis la dernière mise à zéro : —</span>
+      <button class="danger" onclick="clearWdt()">Mettre le compteur à zéro</button>
+    </div>
+    <p class="note">Si le firmware se bloque plus de 12 s, l'ESP32 redémarre (reset watchdog) :
+    l'événement est compté dans l'historique horaire et le compteur total (non volatile) est
+    enregistré immédiatement en NVS. Entre deux resets watchdog, l'historique n'écrit en NVS
+    qu'une fois toutes les 6 heures.</p>
   </div>
 </section>
 
@@ -250,10 +262,12 @@ function renderHistory(){
   html += histRow('Détections SIDE (GPIO36)', H.side, '#5c9ee3', 'détections');
   html += histRow('Détections TOP (GPIO39)', H.top, '#e6a700', 'détections');
   html += histRow('Ouvertures', H.open, '#2e7d32', 'ouvertures');
+  html += histRow('Resets watchdog', H.wdt, '#c62828', 'resets');
   html += '<div class="row" style="justify-content:space-between;margin-bottom:.4rem">' +
     '<span class="note">−24 h</span><span class="note">−12 h</span><span class="note">maintenant</span></div>';
   $('histCharts').innerHTML = html;
-  $('histTot').textContent = '   24 h : ' + H.openT + ' ouvertures, ' + H.sideT + ' détections SIDE, ' + H.topT + ' TOP';
+  $('histTot').textContent = '   24 h : ' + H.openT + ' ouvertures, ' + H.sideT + ' SIDE, ' + H.topT + ' TOP, ' + H.wdtT + ' watchdog';
+  $('wdtTxt').textContent = 'Resets watchdog depuis la dernière mise à zéro : ' + H.wdtCount;
 }
 function render(){
   if(!S) return;
@@ -341,6 +355,10 @@ async function saveTimes(){
   $('tSaved').textContent = '✔ Enregistré dans la NVS';
   setTimeout(function(){ $('tSaved').textContent = ''; }, 2500);
   await poll(); render();
+}
+async function clearWdt(){
+  await post('/api/wdtreset', {});
+  await pollHistory();
 }
 async function loadConfig(){
   try{
