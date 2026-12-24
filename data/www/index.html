@@ -110,10 +110,11 @@
       <button id="bOn" onclick="toggleOn()">⏻ ON/OFF : —</button>
       <button id="bUp" onclick="toggleUp()">⬆ UP/DN : —</button>
     </div>
-    <p class="note">Mode manuel : ON/OFF (GPIO22) alimente le vérin, UP/DN (GPIO23) choisit la
-    direction (UP = ouvrir). Capteurs AM312 : TOP (GPIO36), SIDE (GPIO39).
-    En mode auto, la séquence pilote le vérin et les boutons sont désactivés.
-    Le basculement de mode coupe le vérin (état de sécurité).</p>
+    <p class="note">Mode manuel = mode test : les boutons écrivent DIRECTEMENT les GPIO, sans
+    autre mécanisme. ON/OFF (GPIO23 : 0 = OFF, 1 = ON) alimente le vérin ; direction
+    (GPIO22 : 0 = ouverture, 1 = fermeture). Au repos, les deux GPIO sont à 0.
+    Capteurs AM312 : TOP (GPIO36), SIDE (GPIO39). En mode auto, la séquence pilote le
+    vérin et les boutons sont désactivés ; le basculement de mode remet les GPIO au repos.</p>
   </div>
 </section>
 
@@ -241,7 +242,7 @@ function render(){
   $('phBar').style.width = dur ? ((1 - rem / dur) * 100) + '%' : '0%';
   // commandes
   const man = S.mode === 'manual';
-  $('bMode').textContent = man ? 'Passer en mode AUTO' : 'Passer en mode MANUEL';
+  $('bMode').textContent = man ? 'Passer en mode AUTO' : 'Passer en mode MANUEL (test)';
   $('bMode').className = man ? 'sec' : '';
   $('bOn').disabled = !man;
   $('bUp').disabled = !man;

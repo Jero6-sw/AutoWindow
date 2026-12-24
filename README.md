@@ -1,33 +1,33 @@
 # AutoWindow — vérin de fenêtre piloté par ESP32
 
-Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firmware du banc de test tensiomètre (voir l'historique Git). Mode manuel (2 boutons web) et mode automatique piloté par deux capteurs de présence AM312, interface web dynamique (fenêtre animée + compte à rebours) et variables de temps persistées en NVS.
+Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firmware du banc de test tensiomètre (voir l'historique Git). Mode manuel (test) et mode automatique piloté par deux capteurs de présence AM312, interface web dynamique (fenêtre animée + compte à rebours) et variables de temps persistées en NVS.
 
 ## Brochage
 
 | Signal | GPIO | Sens | Rôle |
 | --- | --- | --- | --- |
-| ON/OFF | 22 | sortie | alimentation du vérin (relais / driver) |
-| UP/DN | 23 | sortie | direction : UP = ouvrir, DN = fermer |
+| ON/OFF | 23 | sortie | alimentation du vérin : 0 = OFF, 1 = ON |
+| Direction | 22 | sortie | ouverture/fermeture : 0 = ouverture (UP), 1 = fermeture (DN) |
 | présence_TOP | 36 | entrée | AM312 haut de fenêtre (sécurité anti-écrasement) |
 | présence_SIDE | 39 | entrée | AM312 côté (déclencheur de l'ouverture) |
 
 Brochage pensé pour l'**ESP32-WROOM-32** : les GPIO 36/39 sont en entrée seule sur cette carte, parfaits pour les AM312 ; les sorties du vérin sont sur GPIO 22/23, des sorties standard. Aucune broche de strapping n'est utilisée.
 
-**Logique de direction** : le relais UP/DN est **au repos (GPIO23 = 0) pour UP (ouverture)** et **alimenté (GPIO23 = 1) pour DN (fermeture)**. Le firmware met systématiquement ce relais au repos dès que le vérin est coupé. La page web affiche la direction demandée (appliquée à la prochaine mise en marche). La polarité de l'alimentation (relais actif bas) se règle via ON_LEVEL/OFF_LEVEL dans src/config.h.
+**Au repos (vérin coupé), les DEUX GPIO de sortie sont à 0.** En mode automatique, la direction est stabilisée avant la mise sous tension et retombe à 0 dès la coupure.
 
 ## Mode automatique
 
 1. **Déclenchement** : présence_SIDE actif → attendre preOpen secondes (5 s). Une détection AM312 est une impulsion d'environ 2 s : le délai court dès la première détection.
-2. **Ouverture** : UP/DN = up (relais direction au repos), ON/OFF = on pendant open secondes (15 s) → ON/OFF = off.
+2. **Ouverture** : direction = 0 (ouverture), ON/OFF = 1 pendant open secondes (15 s) → ON/OFF = 0.
 3. **Fenêtre ouverte** : attendre waitClose secondes (60 s). Une nouvelle présence SIDE pendant cette attente réarme le chrono.
-4. **Fermeture** : si présence_TOP est inactif → UP/DN = dn (relais direction alimenté), ON/OFF = on pendant close secondes (15 s) → ON/OFF = off, le relais de direction retombe au repos.
-5. **Sécurité TOP** : si présence_TOP est actif (avant ou pendant la fermeture) → coupure immédiate (ON/OFF = off, direction au repos), puis, une fois TOP redevenu inactif, attendre resume secondes (60 s) et **finir la fermeture** (reprise sur le temps de course restant).
+4. **Fermeture** : si présence_TOP est inactif → direction = 1 (fermeture), ON/OFF = 1 pendant close secondes (15 s) → ON/OFF = 0, direction = 0 (repos).
+5. **Sécurité TOP** : si présence_TOP est actif (avant ou pendant la fermeture) → coupure immédiate (ON/OFF = 0, direction au repos), puis, une fois TOP redevenu inactif, attendre resume secondes (60 s) et **finir la fermeture** (reprise sur le temps de course restant).
 
 Le capteur TOP n'interrompt que la fermeture ; l'ouverture n'est jamais bloquée par TOP.
 
-## Mode manuel
+## Mode manuel (test)
 
-Deux boutons sur la page web : **ON/OFF** (alimente le vérin) et **UP/DN** (direction, sélectionnable vérin éteint). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL coupe le vérin (état de sécurité, direction au repos).
+Deux boutons sur la page web qui écrivent **directement les GPIO, sans autre mécanisme** : **ON/OFF** (GPIO23) et **UP/DN** (GPIO22, 0 = ouverture, 1 = fermeture). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL remet les deux GPIO au repos (0/0).
 
 ## Variables de temps (NVS)
 
@@ -47,7 +47,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 - fenêtre animée (vue de côté : vantail + vérin), état des capteurs TOP / SIDE ;
 - phase en cours et **compte à rebours** avec barre de progression ;
-- commandes manuelles ON/OFF + UP/DN, bascule AUTO / MANUEL ;
+- commandes de test ON/OFF + UP/DN (écriture directe des GPIO), bascule AUTO / MANUEL ;
 - réglage des variables de temps (NVS) ;
 - configuration WiFi (NVS) : au 1er démarrage, AP **AutoWindow** (192.168.4.1) ; dès qu'un réseau est configuré, l'AP est coupé (réactivé en secours après 60 s d'échec STA).
 
@@ -57,7 +57,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 | --- | --- | --- |
 | /api/status | GET | statut temps réel (capteurs, sorties, phase, reste, temps) |
 | /api/mode | POST | bascule auto/manuel, corps : {"auto": true/false} |
-| /api/actuator | POST | manuel : {"key": "on" ou "up", "value": 0/1} — refusé (409) en mode auto |
+| /api/actuator | POST | test : {"key": "on" ou "up", "value": 0/1} — refusé (409) en mode auto |
 | /api/settings | GET/POST | variables de temps (NVS) |
 | /api/wifi | POST | config réseau → NVS + redémarrage |
 | /api/config | GET | config NVS en cours (sans mot de passe) |
@@ -75,7 +75,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 | --- | --- |
 | AutoWindow.ino | Point d'entrée : setup/loop, WiFi (STA + AP de secours) |
 | src/config.h | Brochage, polarités, temps par défaut, AP |
-| src/peripherals.* | Sorties vérin, capteurs AM312, estimation de position |
+| src/peripherals.* | GPIO vérin (commande auto sécurisée + mode test direct), capteurs AM312, estimation de position |
 | src/settings.* | NVS : variables de temps, mode, position |
 | src/automation.* | Machine à états du mode auto (non bloquante) |
 | src/provision.* | NVS : WiFi + IP fixe, mode AP |
@@ -84,4 +84,5 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 ## Versions
 
-- **0.1** — logique de direction permutée : relais UP/DN au repos (GPIO23 = 0) = UP/ouverture, alimenté = DN/fermeture ; relais de direction systématiquement au repos quand le vérin est coupé.
+- **0.2** — brochage réel : GPIO23 = ON/OFF (0 = OFF, 1 = ON), GPIO22 = direction (0 = ouverture, 1 = fermeture) ; mode manuel = mode test à écriture directe des GPIO ; repos = les deux GPIO à 0.
+- **0.1** — logique de direction permutée (repos = UP), relais de direction au repos quand le vérin est coupé.
