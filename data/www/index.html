@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AutoWindow — vérin de fenêtre</title>
 <style>
-  :root { --acc:#35589e; --ok:#2e7d32; --bad:#c62828; }
+  :root { --acc:#35589e; --ok:#2e7d32; --bad:#c62828; --warn:#e6a700; }
   * { box-sizing:border-box }
   body { font-family:system-ui,'Segoe UI',sans-serif; margin:0; background:#eef1f5; color:#222 }
   header { background:linear-gradient(90deg,#24356b,#35589e); color:#fff; padding:.65rem 1rem;
@@ -40,6 +40,7 @@
   .bar > div { height:100%; width:0; background:var(--acc); transition:width .25s linear }
   .dot { animation:pulse 1s infinite }
   @keyframes pulse { 50% { opacity:.3 } }
+  #histCharts svg { width:100%; max-width:430px; height:auto; display:block; margin:0 auto }
 </style>
 </head>
 <body>
@@ -54,7 +55,7 @@
   </select>
 </header>
 
-<!-- Bandeau permanent : mode, phase, capteurs, sorties -->
+<!-- Bandeau permanent : mode, phase, capteurs, sorties, systeme -->
 <div id="strip">
   <div class="metric"><div class="k">Mode</div><div class="v" id="m_mode">—</div></div>
   <div class="metric"><div class="k">Phase</div><div class="v" id="m_phase" style="font-size:.9rem">—</div></div>
@@ -63,6 +64,10 @@
   <div class="metric"><div class="k">Vérin</div><div class="v" id="m_verin">—</div></div>
   <div class="metric"><div class="k">Direction</div><div class="v" id="m_dir">—</div></div>
   <div class="metric"><div class="k">Ouverture</div><div class="v" id="m_pos">—</div></div>
+  <div class="metric"><div class="k">Fonctionnement</div><div class="v" id="m_up">—</div></div>
+  <div class="metric"><div class="k">Alim</div><div class="v" id="m_vcc">—</div></div>
+  <div class="metric"><div class="k">T puce</div><div class="v" id="m_temp">—</div></div>
+  <div class="metric"><div class="k">WiFi</div><div class="v" id="m_rssi">—</div></div>
 </div>
 
 <main>
@@ -102,6 +107,14 @@
   </div>
 
   <div class="card">
+    <h2>Historique 24 h <span id="histTot" class="note" style="font-size:.85rem"></span></h2>
+    <div id="histCharts"></div>
+    <p class="note">Compteurs par tranche d'une heure (24 tranches glissantes), conservés en NVS
+    à travers les redémarrages. Survolez une barre pour voir la valeur. Watchdog actif :
+    un blocage logiciel de plus de 12 s déclenche un reset.</p>
+  </div>
+
+  <div class="card">
     <h2>Commandes</h2>
     <div class="row">
       <button id="bMode" onclick="toggleMode()">—</button>
@@ -113,7 +126,7 @@
     <p class="note">Mode manuel = mode test : les boutons écrivent DIRECTEMENT les GPIO, sans
     autre mécanisme. ON/OFF (GPIO23 : 0 = OFF, 1 = ON) alimente le vérin ; direction
     (GPIO22 : 0 = ouverture, 1 = fermeture). Au repos, les deux GPIO sont à 0.
-    Capteurs AM312 : TOP (GPIO36), SIDE (GPIO39). En mode auto, la séquence pilote le
+    Capteurs AM312 : TOP (GPIO39), SIDE (GPIO36). En mode auto, la séquence pilote le
     vérin et les boutons sont désactivés ; le basculement de mode remet les GPIO au repos.</p>
   </div>
 </section>
@@ -167,7 +180,7 @@
 </main>
 
 <script>
-let S = null, lastPoll = 0;
+let S = null, H = null, lastPoll = 0;
 const $ = function(id){ return document.getElementById(id); };
 
 async function poll(){
@@ -175,6 +188,13 @@ async function poll(){
     const r = await fetch('/api/status');
     S = await r.json();
     lastPoll = Date.now();
+  }catch(e){}
+}
+async function pollHistory(){
+  try{
+    const r = await fetch('/api/history');
+    H = await r.json();
+    renderHistory();
   }catch(e){}
 }
 async function post(url, body){
@@ -194,10 +214,46 @@ function phaseDur(){
     default: return 0;
   }
 }
+function fmtUp(s){
+  if(s < 90) return s + ' s';
+  if(s < 5400) return Math.floor(s / 60) + ' min';
+  if(s < 172800) return Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
+  return Math.floor(s / 86400) + ' j ' + Math.floor((s % 86400) / 3600) + ' h';
+}
 function setLed(id, act){
   const e = $(id);
   e.textContent = act ? 'ACTIF' : 'inactif';
   e.className = 'v ' + (act ? 'act' : 'off');
+}
+function bars(vals, color, unit){
+  const W = 430, Hh = 40, bw = W / 24;
+  let max = 1;
+  for(let i = 0; i < vals.length; i++) if(vals[i] > max) max = vals[i];
+  let s = '<svg viewBox="0 0 ' + W + ' ' + (Hh + 4) + '">';
+  for(let i = 0; i < 24; i++){
+    const v = vals[i] || 0;
+    const h = Math.round(v / max * Hh);
+    s += '<rect x="' + (i * bw + 1).toFixed(1) + '" y="' + (Hh - h) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h + '" fill="' + color + '"><title>' + v + ' ' + unit + '</title></rect>';
+  }
+  return s + '</svg>';
+}
+function histRow(label, vals, color, unit){
+  let sum = 0;
+  for(let i = 0; i < vals.length; i++) sum += vals[i] || 0;
+  return '<div style="margin-bottom:.5rem">' +
+    '<div class="row" style="justify-content:space-between"><span class="note">' + label + '</span>' +
+    '<span class="note">total 24 h : ' + sum + '</span></div>' + bars(vals, color, unit) + '</div>';
+}
+function renderHistory(){
+  if(!H) return;
+  let html = '';
+  html += histRow('Détections SIDE (GPIO36)', H.side, '#5c9ee3', 'détections');
+  html += histRow('Détections TOP (GPIO39)', H.top, '#e6a700', 'détections');
+  html += histRow('Ouvertures', H.open, '#2e7d32', 'ouvertures');
+  html += '<div class="row" style="justify-content:space-between;margin-bottom:.4rem">' +
+    '<span class="note">−24 h</span><span class="note">−12 h</span><span class="note">maintenant</span></div>';
+  $('histCharts').innerHTML = html;
+  $('histTot').textContent = '   24 h : ' + H.openT + ' ouvertures, ' + H.sideT + ' détections SIDE, ' + H.topT + ' TOP';
 }
 function render(){
   if(!S) return;
@@ -213,6 +269,11 @@ function render(){
   $('m_dir').textContent = S.up ? 'UP' : 'DN';
   $('m_dir').className = 'v ' + (S.up ? 'on' : 'off');
   $('m_pos').textContent = S.pos + ' %';
+  $('m_up').textContent = fmtUp(S.uptime);
+  $('m_vcc').textContent = S.vccmV > 0 ? (S.vccmV / 1000).toFixed(2) + ' V' : '—';
+  $('m_temp').textContent = S.chipTemp ? S.chipTemp.toFixed(0) + ' °C' : '—';
+  $('m_rssi').textContent = S.rssi + ' dBm';
+  $('m_rssi').className = 'v ' + (S.rssi > -70 ? 'on' : (S.rssi > -80 ? 'off' : 'act'));
   $('posTxt').textContent = '   ' + S.pos + ' % ouvert';
   // fenetre animee (vue de cote, pivot autour du gond)
   const a = S.pos * 0.35;
@@ -305,8 +366,10 @@ function showSec(v){
   $('sec-' + v).classList.add('on');
 }
 poll().then(render);
+pollHistory();
 setInterval(poll, 1000);
 setInterval(render, 250);
+setInterval(pollHistory, 30000);
 loadConfig();
 </script>
 </body>
