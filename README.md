@@ -13,21 +13,21 @@ Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firm
 
 Brochage pensé pour l'**ESP32-WROOM-32** : les GPIO 36/39 sont en entrée seule sur cette carte, parfaits pour les AM312 ; les sorties du vérin sont sur GPIO 22/23, des sorties standard. Aucune broche de strapping n'est utilisée.
 
-La polarité des sorties est réglable via ON_LEVEL, OFF_LEVEL, UP_LEVEL, DN_LEVEL dans src/config.h (relais actif bas : inverser ici).
+**Logique de direction** : le relais UP/DN est **au repos (GPIO23 = 0) pour UP (ouverture)** et **alimenté (GPIO23 = 1) pour DN (fermeture)**. Le firmware met systématiquement ce relais au repos dès que le vérin est coupé. La page web affiche la direction demandée (appliquée à la prochaine mise en marche). La polarité de l'alimentation (relais actif bas) se règle via ON_LEVEL/OFF_LEVEL dans src/config.h.
 
 ## Mode automatique
 
 1. **Déclenchement** : présence_SIDE actif → attendre preOpen secondes (5 s). Une détection AM312 est une impulsion d'environ 2 s : le délai court dès la première détection.
-2. **Ouverture** : UP/DN = up, ON/OFF = on pendant open secondes (15 s) → ON/OFF = off.
+2. **Ouverture** : UP/DN = up (relais direction au repos), ON/OFF = on pendant open secondes (15 s) → ON/OFF = off.
 3. **Fenêtre ouverte** : attendre waitClose secondes (60 s). Une nouvelle présence SIDE pendant cette attente réarme le chrono.
-4. **Fermeture** : si présence_TOP est inactif → UP/DN = dn, ON/OFF = on pendant close secondes (15 s) → ON/OFF = off et UP/DN = dn.
-5. **Sécurité TOP** : si présence_TOP est actif (avant ou pendant la fermeture) → coupure immédiate (ON/OFF = off), puis, une fois TOP redevenu inactif, attendre resume secondes (60 s) et **finir la fermeture** (reprise sur le temps de course restant).
+4. **Fermeture** : si présence_TOP est inactif → UP/DN = dn (relais direction alimenté), ON/OFF = on pendant close secondes (15 s) → ON/OFF = off, le relais de direction retombe au repos.
+5. **Sécurité TOP** : si présence_TOP est actif (avant ou pendant la fermeture) → coupure immédiate (ON/OFF = off, direction au repos), puis, une fois TOP redevenu inactif, attendre resume secondes (60 s) et **finir la fermeture** (reprise sur le temps de course restant).
 
 Le capteur TOP n'interrompt que la fermeture ; l'ouverture n'est jamais bloquée par TOP.
 
 ## Mode manuel
 
-Deux boutons sur la page web : **ON/OFF** (alimente le vérin) et **UP/DN** (direction). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL coupe le vérin (état de sécurité).
+Deux boutons sur la page web : **ON/OFF** (alimente le vérin) et **UP/DN** (direction, sélectionnable vérin éteint). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL coupe le vérin (état de sécurité, direction au repos).
 
 ## Variables de temps (NVS)
 
@@ -81,3 +81,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 | src/provision.* | NVS : WiFi + IP fixe, mode AP |
 | src/web_server.* | Serveur web + API REST |
 | data/www/index.html | Interface web dynamique |
+
+## Versions
+
+- **0.1** — logique de direction permutée : relais UP/DN au repos (GPIO23 = 0) = UP/ouverture, alimenté = DN/fermeture ; relais de direction systématiquement au repos quand le vérin est coupé.

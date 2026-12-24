@@ -12,19 +12,22 @@ void awInit() {
   pinMode(PIN_PIR_SIDE, INPUT);
   AW.pos = posLoad();              // position estimee archivee en NVS
   AW.autoMode = modeLoad();        // mode au dernier arret
-  actuatorSet(false, false);       // etat de securite : verin coupe, dn
+  actuatorSet(false, false);       // etat de securite : verin coupe, repos
 }
 
 // ---------- Sorties verin ----------
 // Ordre prudent : a la mise en marche, la direction est stabilisee AVANT
-// l'alimentation ; a la coupure, l'alimentation est retiree d'abord.
+// l'alimentation ; a la coupure, l'alimentation est retiree d'abord, puis
+// le relais de direction est mis AU REPOS (UP_LEVEL, GPIO23 = 0).
+// AW.up memorise la direction DEMANDEE (utilisee a la prochaine mise en
+// marche) : en mode manuel on peut choisir la direction verin eteint.
 void actuatorSet(bool on, bool up) {
   if (on) {
     digitalWrite(PIN_UPDN,  up ? UP_LEVEL : DN_LEVEL);
     digitalWrite(PIN_ONOFF, ON_LEVEL);
   } else {
     digitalWrite(PIN_ONOFF, OFF_LEVEL);
-    digitalWrite(PIN_UPDN,  up ? UP_LEVEL : DN_LEVEL);
+    digitalWrite(PIN_UPDN,  UP_LEVEL);   // relais direction au repos
   }
   if (AW.on && !on) posSave(AW.pos);   // fin de course : position archivee
   AW.on = on;

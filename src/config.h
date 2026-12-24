@@ -2,7 +2,8 @@
 #define CONFIG_H
 
 // ---------- Identification ----------
-#define FW_VERSION   "2.0.0"
+// Version iterative : 0.1, 0.2, ... (passer en 1.0 quand le projet est stable).
+#define FW_VERSION   "0.1"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 // Sorties verin (via relais / driver) :
@@ -17,11 +18,15 @@
 #define PIN_PIR_TOP   36   // presence TOP : securite (interdit la fermeture)
 #define PIN_PIR_SIDE  39   // presence SIDE : declenche l'ouverture
 
-// Polarite des sorties (relais actif bas : inverser ON/OFF ici)
+// ---------- Polarite des sorties ----------
+// UP/DN : le relais de direction est AU REPOS (GPIO23 = 0) pour UP (ouverture)
+// et ALIMENTE (GPIO23 = 1) pour DN (fermeture). Le firmware met ce relais
+// systematiquement au repos des que le verin est coupe (actuatorSet).
+// ON/OFF : adapter si votre relais d'alimentation est actif bas.
 #define ON_LEVEL   HIGH
 #define OFF_LEVEL  LOW
-#define UP_LEVEL   HIGH
-#define DN_LEVEL   LOW
+#define UP_LEVEL   LOW
+#define DN_LEVEL   HIGH
 
 // ---------- Variables de temps par defaut (secondes) ----------
 // Toutes modifiables depuis la page web et persistees en NVS (settings.*).
