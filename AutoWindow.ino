@@ -23,6 +23,7 @@
 
 static uint32_t staStartMs = 0;
 static bool     fallbackAp = false;
+static bool     ipPrinted  = false;
 
 // AP coupe des qu'un reseau est configure ; reactive en secours seulement
 // si le reseau sauvegarde reste introuvable apres 60 s.
@@ -33,6 +34,14 @@ static void manageNetwork() {
     WiFi.softAP(AP_SSID, AP_PASSWORD);
     fallbackAp = true;
     Serial.println("[AW] STA injoignable : AP de configuration reactive (192.168.4.1)");
+  }
+}
+
+// Affiche une seule fois l'IP affectee par le routeur (mode STA).
+static void printStaIp() {
+  if (!ipPrinted && WiFi.getMode() & WIFI_STA && WiFi.status() == WL_CONNECTED) {
+    Serial.printf("[AW] STA connecte : http://%s\n", WiFi.localIP().toString().c_str());
+    ipPrinted = true;
   }
 }
 
@@ -51,12 +60,12 @@ void setup() {
   if (provHasConfig()) {
     WiFi.mode(WIFI_STA);
     provApplySta();
-    Serial.printf("[AW] STA auto : %s (AP coupe)\n", provSsid().c_str());
+    Serial.printf("[AW] STA auto : %s (AP coupe) - IP affichee des que connecte\n", provSsid().c_str());
   } else {
     WiFi.mode(WIFI_AP);
     WiFi.softAP(AP_SSID, AP_PASSWORD);
     Serial.printf("[AW] Pas de config NVS : AP %s - IP ", AP_SSID);
-    Serial.println(WiFi.softAPIP());
+    Serial.println(WiFi.softAPIP());   // 192.168.4.1
   }
 
   setupServer();
@@ -67,4 +76,5 @@ void loop() {
   awTick();          // capteurs AM312 + estimation de position
   automationTick();  // sequence du mode auto (jamais de delay/while ici)
   manageNetwork();   // secours : reactiver l'AP si le STA reste injoignable
+  printStaIp();      // journal : adresse du serveur web en STA
 }
