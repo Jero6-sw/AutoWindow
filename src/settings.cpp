@@ -2,6 +2,8 @@
 #include "config.h"
 #include <Preferences.h>
 
+AwTimes AW_times;   // definition ; declaree extern dans settings.h
+
 static Preferences awNvs;   // espace "awindow" : temps, mode, position
 
 void timesLoad() {
