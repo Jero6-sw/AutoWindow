@@ -28,6 +28,13 @@ La mesure de tension est optionnelle : câbler un pont diviseur (ex. 100k/100k) 
 
 Le capteur TOP n'interrompt que la fermeture ; l'ouverture n'est jamais bloquée par TOP.
 
+**Options « détection pendant la fermeture »** (cases à cocher de l'onglet Réglages, persistées en NVS, défaut : décochées) :
+
+- **Ignorer TOP (GPIO39)** : TOP est ignoré pendant toute la fermeture. La fenêtre se referme même si TOP détecte une présence (avant ou pendant la course), sans coupure ni reprise. **La sécurité anti-écrasement est désactivée** : à utiliser avec prudence.
+- **Ignorer SIDE (GPIO36)** : une présence SIDE détectée pendant la course de fermeture ne redéclenche pas l'ouverture une fois la fenêtre refermée. Il faut que SIDE repasse inactif, puis une nouvelle détection relance le cycle. Utile si le mouvement du vantail déclenche le capteur ou si la présence qui a déclenché l'ouverture est encore là à la fin de la course.
+
+Les compteurs de l'historique continuent d'enregistrer toutes les détections ; seules les actions de la machine à états sont ignorées.
+
 ## Mode manuel (test)
 
 Deux boutons sur la page web qui écrivent **directement les GPIO, sans autre mécanisme** : **ON/OFF** (GPIO23) et **UP/DN** (GPIO22, 0 = ouverture, 1 = fermeture). Les boutons sont désactivés en mode auto. Le basculement AUTO ↔ MANUEL remet les deux GPIO au repos (0/0).
@@ -66,7 +73,7 @@ Toutes les durées sont stockées en NVS (Preferences, espace « awindow ») et 
 | close | 15 s | 1-600 | durée de la course de fermeture |
 | resume | 60 s | 1-7200 | TOP inactif → reprise de la fermeture |
 
-Le mode (auto/manuel) et la position estimée de la fenêtre sont également persistés.
+Le mode (auto/manuel), la position estimée de la fenêtre et les deux options de détection pendant la fermeture sont également persistés.
 
 ## Interface web
 
@@ -75,7 +82,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 - bandeau système : temps de fonctionnement, tension d'alim (si câblée), température du chip, puissance WiFi (RSSI) ;
 - **historique 24 h** : ouvertures, détections TOP/SIDE et resets watchdog par tranche horaire (graphique) + totaux ;
 - commandes de test ON/OFF + UP/DN (écriture directe des GPIO), bascule AUTO / MANUEL ;
-- réglage des variables de temps (NVS), compteur watchdog avec remise à zéro ;
+- réglage des variables de temps et des options de détection pendant la fermeture (NVS), compteur watchdog avec remise à zéro ;
 - configuration WiFi (NVS) : au 1er démarrage, AP **AutoWindow** (192.168.4.1) ; dès qu'un réseau est configuré, l'AP est coupé (réactivé en secours après 60 s d'échec STA).
 
 ## API REST
@@ -86,7 +93,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 | /api/history | GET | historique 24 h : 4 séries de 24 compteurs + totaux + compteur watchdog |
 | /api/mode | POST | bascule auto/manuel, corps : {"auto": true/false} |
 | /api/actuator | POST | test : {"key": "on" ou "up", "value": 0/1} — refusé (409) en mode auto |
-| /api/settings | GET/POST | variables de temps (NVS) |
+| /api/settings | GET/POST | variables de temps (NVS) + options de détection pendant la fermeture (champs ignTop / ignSide, 0/1) |
 | /api/wdtreset | POST | remise à zéro du compteur watchdog non volatile |
 | /api/wifi | POST | config réseau → NVS + redémarrage |
 | /api/config | GET | config NVS en cours (sans mot de passe) |
@@ -114,6 +121,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 ## Versions
 
+- **1.1** — options « détection pendant la fermeture » : une case à cocher par capteur dans l'onglet Réglages, persistée en NVS. TOP ignoré pendant la fermeture (sécurité anti-écrasement désactivée, à utiliser avec prudence) ; SIDE ignoré pendant la fermeture (une présence vue pendant la course ne redéclenche pas l'ouverture : SIDE doit repasser inactif, puis une nouvelle détection relance le cycle).
 - **1.0** — resets watchdog comptés dans l'historique (4e série du graphique) ; compteur watchdog total non volatile, écrit immédiatement à chaque reset, remisable à zéro dans l'onglet Réglages ; sauvegarde NVS de l'historique limitée à 1 fois / 6 h (anti-usure flash), avec écriture immédiate après un reset watchdog.
 - **0.3** — capteurs inversés : TOP sur GPIO39, SIDE sur GPIO36 ; historique 24 h (ouvertures + détections TOP/SIDE) en graphique, persisté en NVS ; bandeau système (fonctionnement, tension alim optionnelle GPIO34, température chip, RSSI WiFi) ; watchdog matériel 12 s avec diagnostic de la cause de reset au boot.
 - **0.2** — brochage réel : GPIO23 = ON/OFF (0 = OFF, 1 = ON), GPIO22 = direction (0 = ouverture, 1 = fermeture) ; mode manuel = mode test à écriture directe des GPIO ; repos = les deux GPIO à 0.

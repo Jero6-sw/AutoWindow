@@ -6,11 +6,11 @@ Firmware ESP32 (Arduino IDE / PlatformIO) de gestion d'un vérin de fenêtre. Le
 | --- | --- |
 | config.h | Brochage (vérin ON/OFF GPIO23 + direction GPIO22, capteurs AM312 TOP GPIO39 / SIDE GPIO36), polarités, temps par défaut, watchdog, AP WiFi |
 | peripherals.h/.cpp | Sorties du vérin (commande auto sécurisée + mode test à écriture directe des GPIO), lecture des capteurs AM312, estimation de la position, tension d'alim et température chip |
-| settings.h/.cpp | NVS (Preferences, espace « awindow ») : variables de temps, mode auto/manuel, position estimée |
+| settings.h/.cpp | NVS (Preferences, espace « awindow ») : variables de temps, mode auto/manuel, position estimée, options de détection pendant la fermeture (ignTop / ignSide) |
 | history.h/.cpp | Historique horaire 24 h : compteurs d'ouvertures et de détections TOP/SIDE par tranche d'une heure, persistés en NVS (clé « hist ») |
-| automation.h/.cpp | Machine à états non bloquante du mode automatique (déclenchement SIDE, ouverture, attente, fermeture, sécurité TOP) |
+| automation.h/.cpp | Machine à états non bloquante du mode automatique (déclenchement SIDE, ouverture, attente, fermeture, sécurité TOP, options d'ignorage TOP/SIDE pendant la fermeture) |
 | provision.h/.cpp | NVS (espace « awnet ») : WiFi + IP fixe saisis au 1er démarrage via l'AP ; AP coupé dès qu'un réseau est configuré |
-| web_server.h/.cpp | Serveur web + API REST (/api/status, /api/history, /api/mode, /api/actuator, /api/settings, /api/wifi, /api/config, /api/reset) |
+| web_server.h/.cpp | Serveur web + API REST (/api/status, /api/history, /api/mode, /api/actuator, /api/settings, /api/wdtreset, /api/wifi, /api/config, /api/reset) |
 | ../data/www/index.html | Interface web dynamique : fenêtre animée, historique 24 h, capteurs, compte à rebours, réglages NVS |
 
 ## Dépendance

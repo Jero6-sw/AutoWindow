@@ -30,6 +30,7 @@
   button:disabled { opacity:.45; cursor:not-allowed }
   input { padding:.4rem; border-radius:8px; border:1px solid #ccd; font-size:.9rem }
   input[type=number] { width:5.4rem }
+  input[type=checkbox] { padding:0; width:1rem; height:1rem }
   label { display:inline-block; margin:.2rem .45rem .2rem 0 }
   .note { font-size:.78rem; color:#68717d }
   .row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
@@ -103,7 +104,8 @@
     <p class="note">Vue de côté : le vantail pivote autour du gond (haut) et le vérin (corps + tige)
     pousse la fenêtre. Les pastilles TOP / SIDE passent au rouge pulsant à la détection.
     Séquence auto : SIDE détecté → attente → ouverture → fenêtre ouverte → si TOP est libre,
-    fermeture ; TOP actif pendant la fermeture = coupure immédiate puis reprise après délai.</p>
+    fermeture ; TOP actif pendant la fermeture = coupure immédiate puis reprise après délai
+    (sauf si TOP est ignoré, onglet Réglages).</p>
   </div>
 
   <div class="card">
@@ -156,6 +158,26 @@
     conservées après redémarrage (Preferences, espace « awindow »).</p>
   </div>
   <div class="card">
+    <h2>Détection pendant la fermeture (persistée en NVS)</h2>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:.45rem">
+        <input id="c_ignTop" type="checkbox"> Ignorer TOP (GPIO39) pendant la fermeture</label>
+      <label style="display:flex;align-items:center;gap:.45rem">
+        <input id="c_ignSide" type="checkbox"> Ignorer SIDE (GPIO36) pendant la fermeture</label>
+    </div>
+    <div class="row" style="margin-top:.6rem">
+      <button onclick="saveDetect()">💾 Enregistrer dans la NVS</button>
+      <span id="cSaved" class="note"></span>
+    </div>
+    <p class="note">TOP : pendant toute la fermeture, la sécurité anti-écrasement est
+    désactivée. La fenêtre se referme même si TOP détecte une présence (avant ou pendant
+    la course), sans coupure ni reprise ; à utiliser avec prudence. SIDE : une présence
+    détectée pendant la fermeture ne redéclenche pas l'ouverture. Une fois la fenêtre
+    refermée, il faut que SIDE repasse inactif, puis une nouvelle détection relance le
+    cycle. Les compteurs de l'historique continuent d'enregistrer toutes les détections ;
+    seules les actions de la machine à états sont ignorées.</p>
+  </div>
+  <div class="card">
     <h2>Watchdog</h2>
     <div class="row">
       <span class="note" id="wdtTxt">Resets watchdog depuis la dernière mise à zéro : —</span>
@@ -192,7 +214,7 @@
 </main>
 
 <script>
-let S = null, H = null, lastPoll = 0;
+let S = null, H = null, lastPoll = 0, cInit = false;
 const $ = function(id){ return document.getElementById(id); };
 
 async function poll(){
@@ -331,6 +353,11 @@ function render(){
       $('t_' + k).value = S.times[k];
     });
   }
+  if(!cInit){                    // cases a cocher : pre-remplies une seule fois
+    $('c_ignTop').checked = !!S.ignTop;
+    $('c_ignSide').checked = !!S.ignSide;
+    cInit = true;
+  }
 }
 async function toggleMode(){
   await post('/api/mode', {auto: S.mode !== 'auto'});
@@ -354,6 +381,13 @@ async function saveTimes(){
   await post('/api/settings', body);
   $('tSaved').textContent = '✔ Enregistré dans la NVS';
   setTimeout(function(){ $('tSaved').textContent = ''; }, 2500);
+  await poll(); render();
+}
+async function saveDetect(){
+  await post('/api/settings', {ignTop: $('c_ignTop').checked ? 1 : 0,
+                                ignSide: $('c_ignSide').checked ? 1 : 0});
+  $('cSaved').textContent = '✔ Enregistré dans la NVS';
+  setTimeout(function(){ $('cSaved').textContent = ''; }, 2500);
   await poll(); render();
 }
 async function clearWdt(){
