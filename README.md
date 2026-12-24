@@ -6,12 +6,12 @@ Firmware ESP32 de gestion d'un vérin (actionneur) de fenêtre, dérivé du firm
 
 | Signal | GPIO | Sens | Rôle |
 | --- | --- | --- | --- |
-| ON/OFF | 36 | sortie | alimentation du vérin (relais / driver) |
-| UP/DN | 39 | sortie | direction : UP = ouvrir, DN = fermer |
-| présence_TOP | 12 | entrée | AM312 haut de fenêtre (sécurité anti-écrasement) |
-| présence_SIDE | 22 | entrée | AM312 côté (déclencheur de l'ouverture) |
+| ON/OFF | 22 | sortie | alimentation du vérin (relais / driver) |
+| UP/DN | 23 | sortie | direction : UP = ouvrir, DN = fermer |
+| présence_TOP | 36 | entrée | AM312 haut de fenêtre (sécurité anti-écrasement) |
+| présence_SIDE | 39 | entrée | AM312 côté (déclencheur de l'ouverture) |
 
-> ⚠️ **ESP32-WROOM-32** : les GPIO 34-39 sont en **entrée seule**. Les sorties ON/OFF (36) et UP/DN (39) conviennent par exemple à un ESP32-S3 ; sur WROOM-32, remplacer les defines PIN_ONOFF / PIN_UPDN dans src/config.h (ex. GPIO 25 / 26). GPIO 12 est une broche de strapping : l'AM312 est au niveau bas au repos, ce qui est compatible.
+Brochage pensé pour l'**ESP32-WROOM-32** : les GPIO 36/39 sont en entrée seule sur cette carte, parfaits pour les AM312 ; les sorties du vérin sont sur GPIO 22/23, des sorties standard. Aucune broche de strapping n'est utilisée.
 
 La polarité des sorties est réglable via ON_LEVEL, OFF_LEVEL, UP_LEVEL, DN_LEVEL dans src/config.h (relais actif bas : inverser ici).
 
@@ -65,7 +65,7 @@ Le mode (auto/manuel) et la position estimée de la fenêtre sont également per
 
 ## Compilation
 
-1. Arduino IDE ou PlatformIO, carte ESP32. Dépendance : **ArduinoJson** (Benoît Blanchon, ≥ 6) ; le reste est inclus dans le paquet ESP32.
+1. Arduino IDE ou PlatformIO, carte ESP32 (WROOM-32 DevKit v1). Dépendance : **ArduinoJson** (Benoît Blanchon, ≥ 6) ; le reste est inclus dans le paquet ESP32.
 2. Ouvrir AutoWindow.ino, compiler et flasher.
 3. Flasher data/www/ dans la partition **LittleFS** (outil « ESP32 Sketch Data Upload » ou pio run -t uploadfs), sinon la racine répond « Interface web absente ».
 

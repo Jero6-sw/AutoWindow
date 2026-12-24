@@ -4,21 +4,18 @@
 // ---------- Identification ----------
 #define FW_VERSION   "2.0.0"
 
-// ---------- Brochage ----------
+// ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 // Sorties verin (via relais / driver) :
 //   PIN_ONOFF : alimentation du verin (ON/OFF)
 //   PIN_UPDN  : direction (UP = ouvrir, DN = fermer)
-// ATTENTION : sur ESP32-WROOM-32, GPIO34-39 sont en ENTREE SEULE.
-// Ces broches fonctionnent en sortie sur ESP32-S3 ; sur WROOM-32, remplacer
-// par deux sorties libres (ex. 25 et 26).
-#define PIN_ONOFF     36
-#define PIN_UPDN      39
+// GPIO22/23 : sorties standard du WROOM-32 (pas de strapping).
+#define PIN_ONOFF     22
+#define PIN_UPDN      23
 
 // Capteurs de presence AM312 (sortie HIGH ~2 s a la detection, LOW au repos).
-// NB WROOM-32 : GPIO12 = broche de strapping MTDI : l'AM312 est LOW au boot,
-// ce qui est compatible.
-#define PIN_PIR_TOP   12   // presence TOP : securite (interdit la fermeture)
-#define PIN_PIR_SIDE  22   // presence SIDE : declenche l'ouverture
+// GPIO36/39 : ENTREE SEULE sur WROOM-32, ideal pour les capteurs.
+#define PIN_PIR_TOP   36   // presence TOP : securite (interdit la fermeture)
+#define PIN_PIR_SIDE  39   // presence SIDE : declenche l'ouverture
 
 // Polarite des sorties (relais actif bas : inverser ON/OFF ici)
 #define ON_LEVEL   HIGH
