@@ -7,7 +7,7 @@
  *   peripherals.*   sorties verin (ON/OFF, UP/DN), capteurs AM312, position estimee
  *   settings.*      NVS : variables de temps + mode + position
  *   automation.*    machine a etats du mode automatique (non bloquante)
- *   history.*       historique horaire 24 h (ouvertures, detections) en NVS
+ *   history.*       historique horaire 24 h (ouvertures, detections, watchdog)
  *   provision.*     NVS : WiFi + IP fixe (AP au 1er demarrage)
  *   web_server.*    serveur web + API REST
  *   www/            interface web dynamique (fenetre animee, historique, compte a rebours)
@@ -68,16 +68,22 @@ static void setupWatchdog() {
 
 void setup() {
   Serial.begin(115200);
-
-  // Cause du dernier redemarrage (diagnostic watchdog/panique)
-  esp_reset_reason_t rr = esp_reset_reason();
-  if      (rr == ESP_RST_TASK_WDT) Serial.println("[AW] Demarrage apres WATCHDOG : loop() etait bloque, le soft a ete resete");
-  else if (rr == ESP_RST_PANIC)    Serial.println("[AW] Demarrage apres PANIC (exception logiciel)");
-  else if (rr == ESP_RST_POWERON)  Serial.println("[AW] Demarrage initial");
-
   timesLoad();                 // variables de temps depuis la NVS
   histInit();                  // historique 24 h depuis la NVS
   awInit();                    // broches + etat de securite (verin coupe, dn)
+
+  // Cause du dernier redemarrage. Reset watchdog : compteur non volatile
+  // incremente ET sauvegarde IMMEDIATE de l'historique en NVS.
+  esp_reset_reason_t rr = esp_reset_reason();
+  if (rr == ESP_RST_TASK_WDT) {
+    Serial.println("[AW] Demarrage apres WATCHDOG : loop() etait bloque, le soft a ete resete");
+    histCountWdt();            // bucket horaire + compteur total (NVS immediat)
+    histSaveNow();             // historique sauvegarde tout de suite
+  } else if (rr == ESP_RST_PANIC) {
+    Serial.println("[AW] Demarrage apres PANIC (exception logiciel)");
+  } else if (rr == ESP_RST_POWERON) {
+    Serial.println("[AW] Demarrage initial");
+  }
 
   Serial.printf("[AW] v%s - mode %s\n", FW_VERSION, AW.autoMode ? "AUTO" : "MANUEL");
 
@@ -106,7 +112,7 @@ void loop() {
   AW_server.handleClient();
   awTick();          // capteurs AM312 + estimation de position
   automationTick();  // sequence du mode auto (jamais de delay/while ici)
-  histTick();        // historique 24 h : roulement horaire + sauvegarde NVS
+  histTick();        // historique 24 h : roulement horaire + sauvegarde NVS (1x/6 h)
   manageNetwork();  // secours : reactiver l'AP si le STA reste injoignable
   printStaIp();     // journal : adresse du serveur web en STA
 }

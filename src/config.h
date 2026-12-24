@@ -2,8 +2,7 @@
 #define CONFIG_H
 
 // ---------- Identification ----------
-// Version iterative : 0.1, 0.2, ... (passer en 1.0 quand le projet est stable).
-#define FW_VERSION   "0.3"
+#define FW_VERSION   "1.0"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
 //   GPIO23 : ON/OFF    - alimentation du verin (0 = OFF, 1 = ON)

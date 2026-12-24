@@ -42,22 +42,27 @@ void sendJson() {
 }
 
 // ---------- GET /api/history : historique horaire 24 h ----------
-// Trois series de 24 valeurs, de la plus ancienne a l'heure courante.
+// Quatre series de 24 valeurs, de la plus ancienne a l'heure courante,
+// plus les totaux 24 h et le compteur watchdog non volatile.
 void handleHistory() {
-  StaticJsonDocument<2048> d;
+  StaticJsonDocument<3072> d;
   JsonArray o = d.createNestedArray("open");
   JsonArray s = d.createNestedArray("side");
   JsonArray t = d.createNestedArray("top");
-  uint32_t to = 0, ts = 0, tt = 0;
+  JsonArray w = d.createNestedArray("wdt");
+  uint32_t to = 0, ts = 0, tt = 0, tw = 0;
   for (int j = 0; j < 24; j++) {
     uint8_t b = (AW_hist.idx + 1 + j) % 24;   // oldest first, courant en dernier
     o.add(AW_hist.open[b]); to += AW_hist.open[b];
     s.add(AW_hist.side[b]); ts += AW_hist.side[b];
     t.add(AW_hist.top[b]);  tt += AW_hist.top[b];
+    w.add(AW_hist.wdt[b]);  tw += AW_hist.wdt[b];
   }
   d["openT"] = to;
   d["sideT"] = ts;
   d["topT"] = tt;
+  d["wdtT"] = tw;
+  d["wdtCount"] = wdtCountGet();     // compteur total (resettable /api/wdtreset)
   String out;
   serializeJson(d, out);
   AW_server.send(200, "application/json", out);
@@ -89,6 +94,12 @@ void handleActuator() {
   bool v = (d["value"] | 0) != 0;
   if      (!strcmp(k, "on")) gpioSet(v, AW.up);
   else if (!strcmp(k, "up")) gpioSet(AW.on, v);
+  AW_server.send(200, "application/json", "{}");
+}
+
+// ---------- POST /api/wdtreset : RAZ du compteur watchdog (Reglages) ----------
+void handleWdtReset() {
+  wdtCountReset();
   AW_server.send(200, "application/json", "{}");
 }
 
@@ -166,6 +177,7 @@ void setupServer() {
   AW_server.on("/api/history",  HTTP_GET,  handleHistory);
   AW_server.on("/api/mode",    HTTP_POST, handleMode);
   AW_server.on("/api/actuator", HTTP_POST, handleActuator);
+  AW_server.on("/api/wdtreset", HTTP_POST, handleWdtReset);
   AW_server.on("/api/settings", HTTP_GET,  handleSettingsGet);
   AW_server.on("/api/settings", HTTP_POST, handleSettingsPost);
   AW_server.on("/api/wifi",    HTTP_POST, handleWifiConfig);

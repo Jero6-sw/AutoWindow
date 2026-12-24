@@ -4,9 +4,13 @@
 
 AwHist AW_hist;
 
+// Anti-usure flash : la NVS n'est ecrite qu'une fois toutes les 6 heures
+// (et immediatement apres un reset watchdog, ou sur demande explicite).
+#define HIST_SAVE_MS 21600000UL
+
 static uint32_t lastHourMs = 0;   // debut du bucket courant
 static uint32_t lastSaveMs = 0;   // derniere sauvegarde NVS
-static bool     dirty     = false;
+static uint32_t wdtTotal = 0;     // compteur total watchdog (NVS "wdtcnt")
 
 static void histSave() {
   Preferences p;
@@ -15,12 +19,18 @@ static void histSave() {
   p.end();
 }
 
+void histSaveNow() {
+  histSave();
+  lastSaveMs = millis();
+}
+
 void histInit() {
   memset(&AW_hist, 0, sizeof(AW_hist));
   Preferences p;
   p.begin("awindow", true);
   if (p.getBytesLength("hist") == sizeof(AW_hist))
     p.getBytes("hist", &AW_hist, sizeof(AW_hist));
+  wdtTotal = p.getUInt("wdtcnt", 0);
   p.end();
   if (AW_hist.idx >= 24) {              // NVS incoherente -> historique vierge
     memset(&AW_hist, 0, sizeof(AW_hist));
@@ -28,38 +38,48 @@ void histInit() {
   }
   lastHourMs = millis();
   lastSaveMs = millis();
-  Serial.printf("[AW] Historique 24 h charge (bucket courant %u)\n", AW_hist.idx);
+  Serial.printf("[AW] Historique 24 h charge (bucket %u, %u resets watchdog)\n",
+                AW_hist.idx, (unsigned)wdtTotal);
 }
 
-void histCountOpen() {
-  if (AW_hist.open[AW_hist.idx] < 0xFFFF) AW_hist.open[AW_hist.idx]++;
-  dirty = true;
+// Les compteurs vivent en RAM ; la NVS n'est touchee que toutes les 6 h
+// (histTick) ou immediatement apres un reset watchdog (histSaveNow).
+void histCountOpen() { if (AW_hist.open[AW_hist.idx] < 0xFFFF) AW_hist.open[AW_hist.idx]++; }
+void histCountSide() { if (AW_hist.side[AW_hist.idx] < 0xFFFF) AW_hist.side[AW_hist.idx]++; }
+void histCountTop()  { if (AW_hist.top[AW_hist.idx]  < 0xFFFF) AW_hist.top[AW_hist.idx]++; }
+
+// Reset watchdog : evenement rare, on ecrit le total TOUT DE SUITE en NVS
+// (l'historique lui-meme est sauvegarde par histSaveNow depuis le setup).
+void histCountWdt() {
+  if (AW_hist.wdt[AW_hist.idx] < 0xFFFF) AW_hist.wdt[AW_hist.idx]++;
+  wdtTotal++;
+  Preferences p;
+  p.begin("awindow", false);
+  p.putUInt("wdtcnt", wdtTotal);
+  p.end();
 }
-void histCountSide() {
-  if (AW_hist.side[AW_hist.idx] < 0xFFFF) AW_hist.side[AW_hist.idx]++;
-  dirty = true;
-}
-void histCountTop() {
-  if (AW_hist.top[AW_hist.idx] < 0xFFFF) AW_hist.top[AW_hist.idx]++;
-  dirty = true;
+
+uint32_t wdtCountGet() { return wdtTotal; }
+
+void wdtCountReset() {
+  wdtTotal = 0;
+  Preferences p;
+  p.begin("awindow", false);
+  p.putUInt("wdtcnt", 0);
+  p.end();
 }
 
 void histTick() {
   uint32_t now = millis();
-  if (now - lastHourMs >= 3600000UL) {   // roulement : nouvelle tranche d'1 h
+  if (now - lastHourMs >= 3600000UL) {   // roulement : nouvelle tranche (RAM)
     lastHourMs = now;
     AW_hist.idx = (AW_hist.idx + 1) % 24;
     AW_hist.open[AW_hist.idx] = 0;
     AW_hist.side[AW_hist.idx] = 0;
     AW_hist.top[AW_hist.idx]  = 0;
-    histSave();
-    dirty = false;
-    lastSaveMs = now;
-    return;
+    AW_hist.wdt[AW_hist.idx]  = 0;
   }
-  if (dirty && now - lastSaveMs >= 60000UL) {   // sauvegarde throtlee 1/min
-    histSave();
-    dirty = false;
-    lastSaveMs = now;
+  if (now - lastSaveMs >= HIST_SAVE_MS) {   // NVS : 1 fois / 6 h seulement
+    histSaveNow();
   }
 }
