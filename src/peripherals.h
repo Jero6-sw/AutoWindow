@@ -7,11 +7,11 @@
 struct AwState {
   // Capteurs AM312
   bool  pirTop = false, pirSide = false;
-  // Sorties verin
+  // Sorties verin (etat logique des GPIO)
   bool  on = false, up = false;
   // Position estimee de la fenetre : 0 = fermee, 100 = ouverte (persistee)
   uint8_t pos = 0;
-  // Mode : true = automatique, false = manuel (persiste en NVS)
+  // Mode : true = automatique, false = manuel/test (persiste en NVS)
   bool  autoMode = true;
   // Phase courante de l'automate (index dans AW_PHASES, automation.h)
   uint8_t phase = 0;
@@ -23,8 +23,9 @@ struct AwState {
 
 extern AwState AW;
 
-void awInit();                        // broches + etat de securite (off/dn)
-void actuatorSet(bool on, bool up);   // applique les sorties du verin
+void awInit();                        // broches + etat de securite (0/0)
+void actuatorSet(bool on, bool up);   // commande automatique (securitee)
+void gpioSet(bool on, bool up);       // mode test : ecriture DIRECTE des GPIO
 void awTick();                        // capteurs + position (loop, non bloquant)
 
 #endif

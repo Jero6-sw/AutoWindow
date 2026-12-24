@@ -46,12 +46,14 @@ void handleMode() {
   bool autoMode = d["auto"] | true;
   AW.autoMode = autoMode;
   modeSave(autoMode);
-  automationReset();               // securite : verin coupe, sequence arretee
+  automationReset();               // securite : GPIO au repos, sequence arretee
   AW_server.send(200, "application/json", "{}");
 }
 
-// ---------- POST /api/actuator : pilotage manuel ----------
-// {key:"on"|"up", value:0/1} - accepte uniquement en mode manuel (409 sinon).
+// ---------- POST /api/actuator : mode TEST ----------
+// {key:"on"|"up", value:0/1} - ecriture DIRECTE des GPIO, uniquement en mode
+// manuel (409 sinon). Aucun autre mecanisme : les deux sorties sont
+// independantes.
 void handleActuator() {
   if (AW.autoMode) {
     AW_server.send(409, "application/json", "{\"error\":\"auto\"}");
@@ -61,8 +63,8 @@ void handleActuator() {
   deserializeJson(d, AW_server.arg("plain"));
   const char* k = d["key"] | "";
   bool v = (d["value"] | 0) != 0;
-  if      (!strcmp(k, "on")) actuatorSet(v, AW.up);
-  else if (!strcmp(k, "up")) actuatorSet(AW.on, v);
+  if      (!strcmp(k, "on")) gpioSet(v, AW.up);
+  else if (!strcmp(k, "up")) gpioSet(AW.on, v);
   AW_server.send(200, "application/json", "{}");
 }
 

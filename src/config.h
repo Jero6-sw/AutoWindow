@@ -3,30 +3,25 @@
 
 // ---------- Identification ----------
 // Version iterative : 0.1, 0.2, ... (passer en 1.0 quand le projet est stable).
-#define FW_VERSION   "0.1"
+#define FW_VERSION   "0.2"
 
 // ---------- Brochage (ESP32-WROOM-32, DevKit v1) ----------
-// Sorties verin (via relais / driver) :
-//   PIN_ONOFF : alimentation du verin (ON/OFF)
-//   PIN_UPDN  : direction (UP = ouvrir, DN = fermer)
-// GPIO22/23 : sorties standard du WROOM-32 (pas de strapping).
-#define PIN_ONOFF     22
-#define PIN_UPDN      23
+//   GPIO23 : ON/OFF    - alimentation du verin (0 = OFF, 1 = ON)
+//   GPIO22 : DIRECTION - ouverture/fermeture (0 = ouverture/UP, 1 = fermeture/DN)
+// Au repos (verin coupe), les DEUX GPIO sont a 0.
+#define PIN_ONOFF     23
+#define PIN_UPDN      22
 
 // Capteurs de presence AM312 (sortie HIGH ~2 s a la detection, LOW au repos).
 // GPIO36/39 : ENTREE SEULE sur WROOM-32, ideal pour les capteurs.
 #define PIN_PIR_TOP   36   // presence TOP : securite (interdit la fermeture)
 #define PIN_PIR_SIDE  39   // presence SIDE : declenche l'ouverture
 
-// ---------- Polarite des sorties ----------
-// UP/DN : le relais de direction est AU REPOS (GPIO23 = 0) pour UP (ouverture)
-// et ALIMENTE (GPIO23 = 1) pour DN (fermeture). Le firmware met ce relais
-// systematiquement au repos des que le verin est coupe (actuatorSet).
-// ON/OFF : adapter si votre relais d'alimentation est actif bas.
-#define ON_LEVEL   HIGH
-#define OFF_LEVEL  LOW
-#define UP_LEVEL   LOW
-#define DN_LEVEL   HIGH
+// ---------- Polarite des sorties (logique directe 0/1) ----------
+#define ON_LEVEL   HIGH   // GPIO23 : 1 = verin alimente
+#define OFF_LEVEL  LOW    // GPIO23 : 0 = verin coupe
+#define UP_LEVEL   LOW    // GPIO22 : 0 = ouverture
+#define DN_LEVEL   HIGH   // GPIO22 : 1 = fermeture
 
 // ---------- Variables de temps par defaut (secondes) ----------
 // Toutes modifiables depuis la page web et persistees en NVS (settings.*).
