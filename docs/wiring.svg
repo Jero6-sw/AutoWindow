@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 770" font-family="system-ui, sans-serif">
+<rect width="1080" height="770" fill="#fafbfc"/>
+<text x="540" y="36" text-anchor="middle" font-size="20" font-weight="700" fill="#1a1a2e">Synoptique électrique — banc de test tensiomètre (ESP32-WROOM-32)</text>
+<text x="540" y="58" text-anchor="middle" font-size="12" fill="#555">v1.3.0 — brochage remappé WROOM-32 : GPIO 6-11 interdits (flash interne), 34-39 entrée seule, strapping évité (0/2/12/15)</text>
+
+<!-- ===== ESP32 ===== -->
+<rect x="300" y="120" width="200" height="420" rx="12" fill="#ffffff" stroke="#333" stroke-width="2.5"/>
+<text x="400" y="150" text-anchor="middle" font-size="15" font-weight="700">ESP32-WROOM-32</text>
+<text x="400" y="168" text-anchor="middle" font-size="11" fill="#555">DevKit v1 (4 Mo flash)</text>
+<circle cx="300" cy="200" r="3.5" fill="#2e7d32"/><text x="312" y="204" font-size="11" font-weight="600">3V3</text>
+<circle cx="300" cy="230" r="3.5" fill="#1565c0"/><text x="312" y="234" font-size="11" font-weight="600">GPIO21 (SDA)</text>
+<circle cx="300" cy="260" r="3.5" fill="#1565c0"/><text x="312" y="264" font-size="11" font-weight="600">GPIO22 (SCL)</text>
+<circle cx="300" cy="290" r="3.5" fill="#333"/><text x="312" y="294" font-size="11" font-weight="600">GND</text>
+<circle cx="300" cy="440" r="3.5" fill="#e65100"/><text x="312" y="444" font-size="11" font-weight="600">5V (alim.)</text>
+<text x="500" y="184" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO4 (STEP)</text>
+<text x="500" y="214" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO5 (DIR)</text>
+<text x="500" y="244" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO23 (EN)</text>
+<circle cx="500" cy="180" r="3.5" fill="#e07000"/><circle cx="500" cy="210" r="3.5" fill="#e07000"/><circle cx="500" cy="240" r="3.5" fill="#e07000"/>
+<text x="495" y="344" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO13</text>
+<text x="495" y="370" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO14</text>
+<text x="495" y="396" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO16</text>
+<text x="495" y="422" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO17</text>
+<text x="495" y="448" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO18</text>
+<text x="495" y="474" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO32</text>
+<text x="495" y="500" font-size="11" font-weight="600" text-anchor="end" fill="#222">GPIO33</text>
+<circle cx="500" cy="364" r="3.5" fill="#7b2fbf"/><circle cx="500" cy="390" r="3.5" fill="#7b2fbf"/><circle cx="500" cy="416" r="3.5" fill="#7b2fbf"/><circle cx="500" cy="442" r="3.5" fill="#7b2fbf"/><circle cx="500" cy="468" r="3.5" fill="#7b2fbf"/><circle cx="500" cy="494" r="3.5" fill="#7b2fbf"/><circle cx="500" cy="520" r="3.5" fill="#7b2fbf"/>
+
+<!-- ===== Capteur ABP (I2C) ===== -->
+<rect x="80" y="170" width="160" height="130" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="160" y="190" text-anchor="middle" font-size="11" font-weight="700">Honeywell</text>
+<text x="160" y="204" text-anchor="middle" font-size="10">ABPDRRV040MG2A3</text>
+<text x="160" y="217" text-anchor="middle" font-size="10" fill="#555">I2C, 3,3 V — l'étalon</text>
+<text x="232" y="204" font-size="10" text-anchor="end">VCC</text>
+<text x="232" y="234" font-size="10" text-anchor="end">SDA</text>
+<text x="232" y="264" font-size="10" text-anchor="end">SCL</text>
+<text x="232" y="294" font-size="10" text-anchor="end">GND</text>
+<line x1="240" y1="200" x2="300" y2="200" stroke="#2e7d32" stroke-width="2"/>
+<line x1="240" y1="230" x2="300" y2="230" stroke="#1565c0" stroke-width="2"/>
+<line x1="240" y1="260" x2="300" y2="260" stroke="#1565c0" stroke-width="2"/>
+<line x1="240" y1="290" x2="300" y2="290" stroke="#333" stroke-width="2"/>
+<text x="252" y="222" font-size="9" fill="#555">4,7 kΩ → 3V3</text>
+<text x="252" y="252" font-size="9" fill="#555">4,7 kΩ → 3V3</text>
+
+<!-- ===== TMC2209 + moteur ===== -->
+<line x1="500" y1="180" x2="680" y2="180" stroke="#e07000" stroke-width="2"/>
+<line x1="500" y1="210" x2="680" y2="210" stroke="#e07000" stroke-width="2"/>
+<line x1="500" y1="240" x2="680" y2="240" stroke="#e07000" stroke-width="2"/>
+<rect x="680" y="140" width="180" height="130" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="770" y="162" text-anchor="middle" font-size="12" font-weight="700">Pololu 3768</text>
+<text x="770" y="176" text-anchor="middle" font-size="10">TMC2209 — µpas 1/16</text>
+<text x="688" y="184" font-size="10">STEP</text>
+<text x="688" y="214" font-size="10">DIR</text>
+<text x="688" y="244" font-size="10">EN (actif bas)</text>
+<text x="852" y="196" font-size="10" text-anchor="end">VMOT ← +12 V</text>
+<text x="852" y="214" font-size="10" text-anchor="end">VDD ← 3V3</text>
+<text x="852" y="232" font-size="10" text-anchor="end">GND ⏚</text>
+<rect x="920" y="150" width="130" height="100" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="985" y="185" text-anchor="middle" font-size="11" font-weight="700">17HS4401</text>
+<text x="985" y="200" text-anchor="middle" font-size="10">NEMA17, 40 N·cm</text>
+<text x="985" y="215" text-anchor="middle" font-size="10" fill="#555">Stepperonline</text>
+<line x1="860" y1="200" x2="920" y2="200" stroke="#333" stroke-width="3"/>
+<text x="890" y="192" font-size="9" fill="#555">A/B</text>
+
+<!-- ===== ULN2803 + vannes ===== -->
+<rect x="680" y="315" width="160" height="225" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="760" y="336" text-anchor="middle" font-size="12" font-weight="700">ULN2803A</text>
+<text x="760" y="351" text-anchor="middle" font-size="9" fill="#555">7 voies Darlington · R 1 kΩ série sur chaque IN</text>
+<text x="760" y="533" text-anchor="middle" font-size="10">COM → +12 V (roue libre) · GND ⏚</text>
+<line x1="500" y1="368" x2="680" y2="368" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="368" r="3.5" fill="#7b2fbf"/><text x="688" y="372" font-size="10" fill="#4a1b87">IN1</text><text x="832" y="372" font-size="10" fill="#4a1b87" text-anchor="end">OUT1</text><line x1="840" y1="368" x2="900" y2="368" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="372" font-size="11" font-weight="600" fill="#222">V0 (NO)</text><line x1="1050" y1="368" x2="1072" y2="368" stroke="#c62828" stroke-width="2"/><line x1="500" y1="394" x2="680" y2="394" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="394" r="3.5" fill="#7b2fbf"/><text x="688" y="398" font-size="10" fill="#4a1b87">IN2</text><text x="832" y="398" font-size="10" fill="#4a1b87" text-anchor="end">OUT2</text><line x1="840" y1="394" x2="900" y2="394" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="398" font-size="11" font-weight="600" fill="#222">V1 (NO)</text><line x1="1050" y1="394" x2="1072" y2="394" stroke="#c62828" stroke-width="2"/><line x1="500" y1="420" x2="680" y2="420" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="420" r="3.5" fill="#7b2fbf"/><text x="688" y="424" font-size="10" fill="#4a1b87">IN3</text><text x="832" y="424" font-size="10" fill="#4a1b87" text-anchor="end">OUT3</text><line x1="840" y1="420" x2="900" y2="420" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="424" font-size="11" font-weight="600" fill="#222">V2 (NC)</text><line x1="1050" y1="420" x2="1072" y2="420" stroke="#c62828" stroke-width="2"/><line x1="500" y1="446" x2="680" y2="446" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="446" r="3.5" fill="#7b2fbf"/><text x="688" y="450" font-size="10" fill="#4a1b87">IN4</text><text x="832" y="450" font-size="10" fill="#4a1b87" text-anchor="end">OUT4</text><line x1="840" y1="446" x2="900" y2="446" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="450" font-size="11" font-weight="600" fill="#222">V3 (NC)</text><line x1="1050" y1="446" x2="1072" y2="446" stroke="#c62828" stroke-width="2"/><line x1="500" y1="472" x2="680" y2="472" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="472" r="3.5" fill="#7b2fbf"/><text x="688" y="476" font-size="10" fill="#4a1b87">IN5</text><text x="832" y="476" font-size="10" fill="#4a1b87" text-anchor="end">OUT5</text><line x1="840" y1="472" x2="900" y2="472" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="476" font-size="11" font-weight="600" fill="#222">V4 (NC)</text><line x1="1050" y1="472" x2="1072" y2="472" stroke="#c62828" stroke-width="2"/><line x1="500" y1="498" x2="680" y2="498" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="498" r="3.5" fill="#7b2fbf"/><text x="688" y="502" font-size="10" fill="#4a1b87">IN6</text><text x="832" y="502" font-size="10" fill="#4a1b87" text-anchor="end">OUT6</text><line x1="840" y1="498" x2="900" y2="498" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="502" font-size="11" font-weight="600" fill="#222">V5 (NO)</text><line x1="1050" y1="498" x2="1072" y2="498" stroke="#c62828" stroke-width="2"/><line x1="500" y1="524" x2="680" y2="524" stroke="#7b2fbf" stroke-width="2"/><circle cx="500" cy="524" r="3.5" fill="#7b2fbf"/><text x="688" y="528" font-size="10" fill="#4a1b87">IN7</text><text x="832" y="528" font-size="10" fill="#4a1b87" text-anchor="end">OUT7</text><line x1="840" y1="524" x2="900" y2="524" stroke="#7b2fbf" stroke-width="2"/><text x="908" y="528" font-size="11" font-weight="600" fill="#222">V6 (NC — purge)</text><line x1="1050" y1="524" x2="1072" y2="524" stroke="#c62828" stroke-width="2"/>
+<rect x="900" y="315" width="150" height="225" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="975" y="336" text-anchor="middle" font-size="11" font-weight="700">7 × SMC VT307V-6G1-01</text>
+<text x="975" y="351" text-anchor="middle" font-size="9" fill="#555">12 V DC, direct-actionnées dès 0 bar</text>
+<line x1="1072" y1="355" x2="1072" y2="530" stroke="#c62828" stroke-width="3"/>
+<text x="1072" y="348" text-anchor="middle" font-size="11" font-weight="700" fill="#c62828">+12 V</text>
+
+<!-- ===== Alimentation ===== -->
+<path d="M165,600 L165,575 L1072,575" stroke="#c62828" stroke-width="3" fill="none"/>
+<path d="M1072,575 L1072,555" stroke="#c62828" stroke-width="3" fill="none"/>
+<line x1="760" y1="575" x2="760" y2="540" stroke="#c62828" stroke-width="2"/>
+<line x1="850" y1="575" x2="850" y2="270" stroke="#c62828" stroke-width="2"/>
+<line x1="400" y1="575" x2="400" y2="600" stroke="#c62828" stroke-width="2"/>
+<text x="620" y="568" font-size="11" font-weight="700" fill="#c62828">+12 V (bus)</text>
+<rect x="90" y="600" width="170" height="80" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="175" y="632" text-anchor="middle" font-size="12" font-weight="700">Alim 12 V / 2 A</text>
+<text x="175" y="648" text-anchor="middle" font-size="10" fill="#555">230 V → 12 V DC</text>
+<rect x="320" y="600" width="160" height="80" rx="10" fill="#fff" stroke="#333" stroke-width="2"/>
+<text x="400" y="628" text-anchor="middle" font-size="12" font-weight="700">Buck LM2596</text>
+<text x="400" y="644" text-anchor="middle" font-size="10" fill="#555">→ 5 V, pin 5V ESP32</text>
+<line x1="260" y1="640" x2="320" y2="640" stroke="#c62828" stroke-width="2"/>
+<path d="M480,630 L260,630 L260,440 L300,440" stroke="#e65100" stroke-width="2.5" fill="none"/>
+<text x="262" y="430" font-size="10" fill="#e65100" font-weight="600">5 V</text>
+<text x="540" y="700" font-size="11" fill="#333">⏚ GND — masse unique commune à toutes les parties (12 V, 5 V, 3V3, capteur, moteur, vannes) — non représentée pour lisibilité</text>
+
+<!-- ===== Légende ===== -->
+<line x1="90" y1="728" x2="118" y2="728" stroke="#1565c0" stroke-width="3"/><text x="123" y="732" font-size="11">I2C</text>
+<line x1="180" y1="728" x2="208" y2="728" stroke="#e07000" stroke-width="3"/><text x="213" y="732" font-size="11">Moteur</text>
+<line x1="290" y1="728" x2="318" y2="728" stroke="#7b2fbf" stroke-width="3"/><text x="323" y="732" font-size="11">Commande vannes (GPIO → ULN2803)</text>
+<line x1="530" y1="728" x2="558" y2="728" stroke="#c62828" stroke-width="3"/><text x="563" y="732" font-size="11">+12 V</text>
+<line x1="640" y1="728" x2="668" y2="728" stroke="#e65100" stroke-width="3"/><text x="673" y="732" font-size="11">5 V</text>
+<line x1="720" y1="728" x2="748" y2="728" stroke="#2e7d32" stroke-width="3"/><text x="753" y="732" font-size="11">3V3</text>
+<line x1="810" y1="728" x2="838" y2="728" stroke="#333" stroke-width="3"/><text x="843" y="732" font-size="11">GND</text>
+</svg>

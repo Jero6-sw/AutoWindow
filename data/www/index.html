@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc de test — tensiomètre</title>
+<style>
+  :root { --acc:#35589e; --ok:#2e7d32; --bad:#c62828; }
+  * { box-sizing:border-box }
+  body { font-family:system-ui,'Segoe UI',sans-serif; margin:0; background:#eef1f5; color:#222 }
+  header { background:linear-gradient(90deg,#24356b,#35589e); color:#fff; padding:.65rem 1rem;
+           display:flex; flex-wrap:wrap; align-items:center; gap:.9rem; box-shadow:0 2px 6px rgba(0,0,0,.25); position:sticky; top:0; z-index:5 }
+  header h1 { font-size:1.05rem; margin:0; flex:1 1 auto }
+  .ver { background:rgba(255,255,255,.2); border-radius:12px; padding:.14rem .65rem; font-size:.78rem }
+  #menu { padding:.35rem .6rem; border-radius:8px; border:0; background:#fff; font-weight:500 }
+  #strip { display:flex; flex-wrap:wrap; gap:.5rem; padding:.7rem 1rem }
+  .metric { background:#fff; border-radius:10px; padding:.42rem .85rem; box-shadow:0 1px 3px rgba(0,0,0,.08); min-width:105px }
+  .metric .k { font-size:.68rem; text-transform:uppercase; color:#78828e; letter-spacing:.03em }
+  .metric .v { font-size:1.12rem; font-weight:600 }
+  .warn { color:var(--bad) }
+  main { padding:0 1rem 1.5rem }
+  section { display:none }
+  section.on { display:block }
+  .card { background:#fff; border-radius:12px; padding:1rem; margin-bottom:1rem; box-shadow:0 1px 4px rgba(0,0,0,.08) }
+  .card h2 { font-size:1rem; margin:.1rem 0 .7rem }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:.5rem .95rem; cursor:pointer; margin:.14rem .2rem; font-size:.9rem }
+  button:hover { filter:brightness(1.12) }
+  button.sec { background:#5c6470 }
+  button.on { background:var(--ok) }
+  button.danger { background:var(--bad) }
+  input, select, textarea { padding:.4rem; border-radius:8px; border:1px solid #ccd; font-size:.9rem }
+  label { display:inline-block; margin:.2rem .45rem .2rem 0 }
+  .note { font-size:.78rem; color:#68717d }
+  .vchip { display:inline-block; border-radius:14px; padding:.12rem .62rem; margin:.12rem .18rem; font-size:.75rem; background:#e3e7ef }
+  .vchip.o { background:#c8e6c9; color:#1b5e20 }
+  .vchip.f { background:#eceff1; color:#607d8b }
+  #svgcard svg { width:100%; height:auto; display:block }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:10 }
+  #modal .box { background:#fff; border-radius:12px; padding:1.2rem; max-width:500px; margin:1rem }
+  .row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🩺 Banc de test — dérive tensiomètre + brassard</h1>
+  <span class="ver" id="hver">v—</span>
+  <select id="menu" onchange="showSec(this.value)">
+    <option value="sys">💻 Système</option>
+    <option value="patient">👤 Patient</option>
+    <option value="proc" selected>▶ Procédures</option>
+    <option value="rapport">📄 Rapport & MQTT</option>
+    <option value="net">📡 Réseau & config</option>
+    <option value="manuel">🔧 Test manuel</option>
+  </select>
+</header>
+
+<!-- Bandeau permanent : mesures + etat du banc -->
+<div id="strip">
+  <div class="metric"><div class="k">Pression</div><div class="v" id="m_p">—</div></div>
+  <div class="metric"><div class="k">Capteur ABP</div><div class="v" id="m_abp">—</div></div>
+  <div class="metric"><div class="k">Amplitude</div><div class="v" id="m_amp">—</div></div>
+  <div class="metric"><div class="k">Ratio forme</div><div class="v" id="m_ratio">—</div></div>
+  <div class="metric"><div class="k">Moteur</div><div class="v" id="m_mot">—</div></div>
+  <div class="metric"><div class="k">Purge</div><div class="v" id="m_val">—</div></div>
+  <div class="metric"><div class="k">Config vannes</div><div class="v" id="m_cfg" style="font-size:.85rem">—</div></div>
+  <div class="metric"><div class="k">Étape</div><div class="v" id="m_step">—</div></div>
+  <div class="metric"><div class="k">Fuite bras</div><div class="v" id="m_leak" style="font-size:.85rem">—</div></div>
+</div>
+
+<main>
+
+<!-- ================= SYSTEME ================= -->
+<section id="sec-sys">
+  <div class="card">
+    <h2>Paramètres système</h2>
+    <div id="sysgrid" style="display:flex;flex-wrap:wrap;gap:.5rem"></div>
+    <p class="note">Vcc mesuré via pont diviseur sur GPIO34 (100k/100k, facteur 2). T puce = capteur interne de l'ESP32
+    (indicatif : inquiétant seulement au-delà de ~80 °C). RSSI < -80 dBm = mauvaise portée.</p>
+  </div>
+</section>
+
+<!-- ================= PATIENT ================= -->
+<section id="sec-patient">
+  <div class="card">
+    <h2>Patient (à sélectionner en début de test)</h2>
+    <label>Liste prédéfinie (config.h)
+      <select id="f_patient" onchange="setPatient(this.value)"></select>
+    </label>
+    <p class="note">Le nom est enregistré avec les mesures ; l'envoi des mesures de tension est chiffré (AES-256-GCM sur MQTT TLS).</p>
+  </div>
+</section>
+
+<!-- ================= PROCEDURES ================= -->
+<section id="sec-proc" class="on">
+  <div class="card">
+    <h2>Procédures</h2>
+    <button onclick="start('calib')">▶ Auto-diagnostic de session (10 étapes)</button>
+    <button class="sec" onclick="start('test')">▶ Test (5 mesures)</button>
+    <button class="sec" onclick="start('maint')">▶ Maintenance mensuelle (sièges)</button>
+    <p class="note">5 vannes (V1,V2,V3,V5,V6) pilotées automatiquement à chaque étape.
+    L'étanchéité banc/bras est validée par les tests de sièges A0 (S0 &lt; 0,3 mmHg/min) et la fuite bras par
+    différence (S_total − S0 &lt; 1,0 mmHg/min). Étapes manuelles : valider la fenêtre pour continuer.</p>
+  </div>
+</section>
+
+<!-- ================= RAPPORT & MQTT ================= -->
+<section id="sec-rapport">
+  <div class="card">
+    <h2>Rapport de session</h2>
+    <div class="row">
+      <label>Opérateur <input id="f_operator"></label>
+      <label>N° série appareil <input id="f_sn"></label>
+      <label>Firmware appareil <input id="f_fwdev"></label>
+      <label>Température (°C) <input id="f_temp" type="number" step="0.1" value="21"></label>
+    </div>
+    <div class="row" style="margin-top:.5rem">
+      <label>Lecture anéroïde palier
+        <select id="f_mano_idx"><option>0</option><option>1</option><option>2</option></select>
+        <input id="f_mano" type="number" step="0.1"> mmHg
+        <button class="sec" onclick="pushValue('mano')">Enregistrer</button>
+      </label>
+      <label>Valeur affichée n°
+        <select id="f_disp_idx"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <input id="f_disp" type="number" step="0.1"> mmHg
+        <button class="sec" onclick="pushValue('display')">Enregistrer</button>
+      </label>
+      <label>ΔP Boyle (10 mL injectés)
+        <input id="f_boyle" type="number" step="0.1"> mmHg
+        <button class="sec" onclick="pushValue('boyle')">Calculer V</button>
+      </label>
+    </div>
+    <div style="margin-top:.6rem">
+      <button onclick="saveForm(); generateReportPDF()">📄 Générer le rapport PDF</button>
+      <button class="sec" onclick="saveForm(); publishMqtt()">📡 Publier sur MQTT (chiffré)</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESEAU & CONFIG ================= -->
+<section id="sec-net">
+  <div class="card">
+    <h2>Réseau WiFi (NVS)</h2>
+    <p class="note">Première mise en route : le banc est en mode AP <b>Banc-Tensiometre</b> (192.168.4.1). Dès qu'un réseau est configuré et joignable, l'AP est coupé.</p>
+    <div class="row" style="margin-top:.5rem">
+      <label>SSID <input id="f_ssid"></label>
+      <label>Mot de passe <input id="f_pass" type="password"></label>
+      <label>IP fixe <input id="f_ip" placeholder="192.168.8.71"></label>
+      <label>Passerelle <input id="f_gw" placeholder="192.168.8.1"></label>
+      <label>Masque <input id="f_mask" value="255.255.255.0"></label>
+    </div>
+    <div class="row" style="margin-top:.5rem">
+      <button onclick="saveWifi()">Enregistrer dans la NVS et redémarrer</button>
+      <button class="danger" onclick="clearWifi()">Effacer la config (mode AP)</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Broker MQTT (NVS)</h2>
+    <div class="row">
+      <label>Broker MQTT (IP) <input id="f_mhost" placeholder="192.168.8.50"></label>
+      <label>Clé AES-256 (32 caractères) <input id="f_aes" type="password" placeholder="laisser vide pour conserver"></label>
+    </div>
+    <div class="row" style="margin-top:.4rem">
+      <label style="flex:1 1 100%">CA TLS du broker (PEM)
+        <textarea id="f_ca" rows="4" style="width:100%;font-family:monospace;font-size:.75rem" placeholder="-----BEGIN CERTIFICATE-----&#10;(laisser vide pour conserver le CA déjà enregistré)"></textarea>
+      </label>
+    </div>
+    <div class="row" style="margin-top:.4rem">
+      <button onclick="saveMqtt()">Enregistrer la config MQTT et redémarrer</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TEST MANUEL ================= -->
+<section id="sec-manuel">
+  <div class="card">
+    <h2>Test manuel des actionneurs</h2>
+    <p class="note">⚠️ À utiliser banc hors procédure. Le moteur et les vannes répondent immédiatement ; le schéma se met à jour.</p>
+    <div class="row">
+      <button id="b_mot" onclick="act('motor', motOn?0:1)">Moteur : ?</button>
+      <button id="b_val" onclick="act('purge', valOn?0:1)">Purge : ?</button>
+      <button class="sec" onclick="act('phaseref',1)">Repère came = fin d'aspiration</button>
+    </div>
+    <h2 style="margin-top:.8rem">Configurations prédéfinies (matrice V1-V6)</h2>
+    <div class="row">
+      <button class="sec" onclick="act('cfg',0)">Gonflage</button>
+      <button class="sec" onclick="act('cfg',1)">Pulsation/mesure</button>
+      <button class="sec" onclick="act('cfg',2)">Lectures croisées</button>
+      <button class="sec" onclick="act('cfg',3)">Boyle</button>
+      <button class="sec" onclick="act('cfg',4)">Purge</button>
+      <button class="danger" onclick="act('cfg',5)">⛔ Stockage (tout fermé)</button>
+    </div>
+    <h2 style="margin-top:.8rem">Vannes individuelles</h2>
+    <div class="row" id="valvebtns"></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ SCHEMA PNEUMATIQUE TEMPS REEL (apres le menu) ============ -->
+<div class="card" id="svgcard" style="margin:0 1rem 1.5rem">
+  <h2>Schéma pneumatique — vannes et flux en temps réel</h2>
+  <svg viewBox="0 0 940 330" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="11">
+    <rect x="0" y="0" width="940" height="330" fill="#fcfcfc"/>
+
+    <!-- ENSEMBLE SOUS TEST (bleu, strictement d'origine) -->
+    <rect x="6.17" y="28" width="270" height="150" rx="8" fill="#eaf2fb" stroke="#336699" stroke-width="1.5"/>
+    <text x="141.17" y="45" text-anchor="middle" fill="#336699" font-weight="bold" font-size="11">ENSEMBLE SOUS TEST (aucune intrusion)</text>
+    <rect x="77.74" y="55" width="110" height="62" rx="4" fill="#fff" stroke="#336699" stroke-width="2"/>
+    <rect x="89.74" y="65" width="86" height="26" fill="#ddffff"/>
+    <text x="132.74" y="82" text-anchor="middle" font-size="10">Écran</text>
+    <text x="132.74" y="110" text-anchor="middle" fill="#336699" font-weight="bold" font-size="12">Tensiomètre</text>
+    <line x1="132.74" y1="117" x2="132.74" y2="124" stroke="#336699" stroke-width="4"/>
+    <rect x="16.17" y="124" width="230" height="42" rx="6" fill="#ffffdd" stroke="#aa8800" stroke-width="2"/>
+    <text x="131.17" y="141" text-anchor="middle" fill="#aa8800" font-weight="bold" font-size="11">Brassard d'origine + bras butyle 1 m</text>
+    <text x="131.17" y="157" text-anchor="middle" font-size="9" fill="#555">accordéon ~16 cm Ø80 — filet — P_int = 100 mmHg</text>
+
+    <!-- Schrader / chuck puis chaine de mesure (vert) -->
+    <line x1="246.17" y1="150" x2="284.17" y2="150" stroke="#00aa66" stroke-width="3"/>
+    <circle cx="291.17" cy="150" r="7" fill="#fff" stroke="#00aa66" stroke-width="2"/>
+    <text x="291.17" y="133" text-anchor="middle" fill="#00aa66" font-size="9">Schrader / chuck</text>
+    <line x1="298.17" y1="150" x2="796.27" y2="150" stroke="#00aa66" stroke-width="2.93"/>
+
+    <!-- Noeud M + capteur ABP -->
+    <circle cx="431.17" cy="150" r="6" fill="#00aa66"/>
+    <text x="431.17" y="133" text-anchor="middle" fill="#00aa66" font-weight="bold" font-size="11">M</text>
+    <line x1="431.17" y1="144" x2="431.17" y2="97" stroke="#00aa66" stroke-width="3"/>
+    <rect x="351.17" y="45" width="160" height="52" rx="8" fill="#efe" stroke="#33aa33" stroke-width="2"/>
+    <text x="431.17" y="66" text-anchor="middle" fill="#33aa33" font-weight="bold" font-size="12">Capteur ABP (étalon)</text>
+    <text x="431.17" y="84" text-anchor="middle" font-size="9" fill="#555">I2C 100 Hz — ABPDRRV040MG2A3</text>
+
+    <!-- Branche purge (V6) -->
+    <circle cx="511.17" cy="150" r="5" fill="#00aa66"/>
+    <line x1="511.17" y1="155" x2="511.17" y2="235" stroke="#555" stroke-width="3"/>
+    <circle id="vsc6" cx="511.62" cy="185.73" r="12" fill="#e0e0e0" stroke="#cc7733" stroke-width="2.5"/>
+    <line x1="502.62" y1="194.73" x2="520.62" y2="176.73" stroke="#cc7733" stroke-width="2.5"/>
+    <text x="479.4" text-anchor="middle" fill="#cc7733" font-weight="bold" font-size="10"><tspan x="479.4" y="197.73">V6 —</tspan><tspan x="479.4" y="210.23">purge atmo</tspan></text>
+    <text id="vst6" x="478.52" y="220.44" text-anchor="middle" font-size="9" fill="#546e7a">FERMÉE</text>
+    <circle cx="511.09" cy="234.27" r="5" fill="#4d4d4d"/>
+    <text x="482.72" y="248.86" font-size="10" fill="#4d4d4d">atmosphère</text>
+
+    <!-- Branche manometre : V3 en derivation verticale -->
+    <circle cx="569.99" cy="149.55" r="6" fill="#00aa66"/>
+    <line x1="569.99" y1="143.55" x2="569.99" y2="96.55" stroke="#00aa66" stroke-width="3"/>
+    <circle id="vsc3" cx="569.43" cy="123.04" r="12" fill="#e0e0e0" stroke="#00aa66" stroke-width="2.5"/>
+    <line x1="560.43" y1="132.04" x2="578.43" y2="114.04" stroke="#00aa66" stroke-width="2.5"/>
+    <text x="621.55" text-anchor="middle" fill="#00aa66" font-weight="bold" font-size="10"><tspan x="621.55" y="114.2">V3 —</tspan><tspan x="621.55" y="126.7">manomètre (S2)</tspan></text>
+    <text id="vst3" x="621.11" y="136.03" text-anchor="middle" font-size="9" fill="#546e7a">FERMÉE</text>
+    <rect x="534.51" y="46.37" width="170" height="50" rx="6" fill="#fff" stroke="#888" stroke-width="1.5"/>
+    <text x="619.51" y="66.37" text-anchor="middle" font-weight="bold" font-size="11">Manomètre étalonné</text>
+    <text x="619.51" y="82.37" text-anchor="middle" font-size="9" fill="#555">(isoler hors lectures)</text>
+
+    <!-- V1 (en ligne) : pulsation directe -->
+    <circle id="vsc1" cx="706.6" cy="150" r="12" fill="#e0e0e0" stroke="#ee8800" stroke-width="2.5"/>
+    <line x1="697.6" y1="159" x2="715.6" y2="141" stroke="#ee8800" stroke-width="2.5"/>
+    <text x="707.04" text-anchor="middle" fill="#ee8800" font-weight="bold" font-size="10"><tspan x="707.04" y="112.48">V1 —</tspan><tspan x="707.04" y="124.98">pulsation (S1-1)</tspan></text>
+    <text id="vst1" x="704.84" y="135.19" text-anchor="middle" font-size="9" fill="#546e7a">FERMÉE</text>
+
+    <!-- Seringue + came -->
+    <line x1="796.27" y1="150" x2="841.19" y2="150" stroke="#333" stroke-width="3.5"/>
+    <rect x="796.17" y="128" width="110" height="44" rx="4" fill="#fff" stroke="#333" stroke-width="2"/>
+    <rect x="841.42" y="140.65" width="36" height="18" fill="#ccc"/>
+    <text x="851.17" y="118" text-anchor="middle" font-weight="bold" font-size="11">Seringue 50 mL</text>
+    <text x="851.17" y="186" text-anchor="middle" font-size="9" fill="#555">BD — course butée ~2 mL</text>
+    <circle cx="916.17" cy="150" r="22" fill="#fff" stroke="#555" stroke-width="2"/>
+    <circle cx="916.17" cy="150" r="4" fill="#555"/>
+    <circle cx="926.17" cy="140" r="5" fill="#e80"/>
+    <text x="868.22" text-anchor="middle" font-size="9" fill="#555"><tspan x="868.22" y="199.94">Came 60 tr/min ·</tspan><tspan x="868.22" y="211.19">NEMA17 + TMC2209</tspan></text>
+
+    <!-- Branche clapets (orange) : V5 / CV2 / CV1 / V2 -->
+    <circle cx="651.17" cy="150" r="5" fill="#ee8800"/>
+    <line x1="651.17" y1="155" x2="651.17" y2="265" stroke="#ee8800" stroke-width="3"/>
+    <circle id="vsc5" cx="651.17" cy="185" r="12" fill="#e0e0e0" stroke="#ee8800" stroke-width="2.5"/>
+    <line x1="642.17" y1="194" x2="660.17" y2="176" stroke="#ee8800" stroke-width="2.5"/>
+    <text x="614.99" text-anchor="middle" fill="#ee8800" font-weight="bold" font-size="10"><tspan x="614.99" y="198.67">V5 —</tspan><tspan x="614.99" y="211.17">clapets (S4)</tspan></text>
+    <text id="vst5" x="611.01" y="223.59" text-anchor="middle" font-size="9" fill="#546e7a">FERMÉE</text>
+    <polygon points="659.17,255 651.17,240 643.17,255" fill="#fff" stroke="#ee8800" stroke-width="2"/>
+    <line x1="642.35" y1="238" x2="660.35" y2="238" stroke="#ee8800" stroke-width="2.5"/>
+    <text x="669.17" y="248" font-size="10" fill="#ee8800" font-weight="bold">CV2</text>
+    <circle cx="651.17" cy="265" r="5" fill="#ee8800"/>
+    <line x1="567.87" y1="265" x2="765.58" y2="265" stroke="#ee8800" stroke-width="3.57"/>
+    <text x="603.17" y="288" text-anchor="middle" font-size="10" fill="#ee8800" font-weight="bold">CV1</text>
+    <polygon points="587.17,273 603.17,265 587.17,257" fill="#fff" stroke="#ee8800" stroke-width="2"/>
+    <line x1="603" y1="257" x2="603" y2="273" stroke="#ee8800" stroke-width="2.5"/>
+    <circle cx="565.38" cy="264.7" r="5" fill="#ee8800"/>
+    <text x="501.15" y="267.29" font-size="10" fill="#ee8800">atmosphère</text>
+    <circle cx="766.46" cy="150.88" r="5" fill="#ee8800"/>
+    <line x1="766.46" y1="155.88" x2="766.46" y2="265.88" stroke="#ee8800" stroke-width="3"/>
+    <circle id="vsc2" cx="766.46" cy="185.88" r="12" fill="#e0e0e0" stroke="#ee8800" stroke-width="2.5"/>
+    <line x1="757.46" y1="176.88" x2="775.46" y2="194.88" stroke="#ee8800" stroke-width="2.5"/>
+    <text x="733.36" text-anchor="middle" fill="#ee8800" font-weight="bold" font-size="10"><tspan x="733.36" y="199.11">V2 —</tspan><tspan x="733.36" y="211.61">pompe (S1-2)</tspan></text>
+    <text id="vst2" x="733.36" y="224.47" text-anchor="middle" font-size="9" fill="#546e7a">FERMÉE</text>
+
+    <!-- ESP32 + liaisons electriques (tirets) -->
+    <rect x="16.17" y="272" width="220" height="44" rx="8" fill="#eeffee" stroke="#336699" stroke-width="2"/>
+    <text x="126.17" y="290" text-anchor="middle" fill="#336699" font-weight="bold" font-size="12">ESP32-S3 — serveur web</text>
+    <text x="126.17" y="306" text-anchor="middle" fill="#336699" font-size="9">moteur · vannes · I2C · WiFi · rapports</text>
+    <line x1="916.17" y1="172" x2="916.17" y2="300" stroke="#336699" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <line x1="916.17" y1="300" x2="241.17" y2="300" stroke="#336699" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <line x1="379.99" y1="98.33" x2="379.99" y2="298.88" stroke="#336699" stroke-width="1.88" stroke-dasharray="5.01,3.76"/>
+
+    <!-- Legende -->
+    <text x="461.17" y="326.41" text-anchor="middle" font-size="10" fill="#555">Vert : chaîne de mesure · Orange : mode pompe (contourné en mesure) · Bleu : ensemble sous test · ● jonction · fond vert clair = vanne OUVERTE, fond gris = FERMÉE</text>
+  </svg>
+</div>
+
+<!-- Modal d'approbation d'etape -->
+<div id="modal"><div class="box">
+  <h2 id="modal_title">Action requise</h2>
+  <p id="modal_msg"></p>
+  <div id="modal_chips"></div>
+  <button onclick="approve()">J'ai effectué cette action — continuer</button>
+</div></div>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="report.js"></script>
+<script>
+function el(s){ return document.querySelector(s); }
+var motOn=false, valOn=false, curValves=[false,false,false,false,false,false,false];
+var VN = ['V1 pulsation','V2 pompe','V3 manomètre','V5 clapets','V6 purge'];   // vannes du banc (v1.8)
+var VID = [1,2,3,5,6];                                                          // indices dans status.valves[0..6]
+
+function showSec(id){
+  var secs=document.querySelectorAll('section');
+  for (var i=0;i<secs.length;i++) secs[i].classList.remove('on');
+  var s=document.getElementById('sec-'+id); if (s) s.classList.add('on');
+}
+
+function chips(vs){
+  var h='';
+  for (var i=0;i<5;i++) h += '<span class="vchip '+(vs[VID[i]]?'o':'f')+'">'+VN[i]+' '+(vs[VID[i]]?'ouverte':'fermée')+'</span>';
+  return h;
+}
+function fmtUp(s){ var h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h+' h '+String(m).padStart(2,'0'); }
+
+async function poll(){
+  try {
+    const s = await (await fetch('/api/status')).json();
+    curValves = s.valves || curValves;
+    motOn = s.motor; valOn = s.valve;
+    el('#hver').textContent = 'v'+s.version;
+    el('#m_p').textContent = s.pressure.toFixed(1)+' mmHg';
+    el('#m_abp').textContent = s.abp?'Connecté ✓':'ABSENT ✗';
+    el('#m_abp').className = 'v'+(s.abp?'':' warn');
+    el('#m_amp').textContent = s.amp.toFixed(1)+' mmHg';
+    var rt=s.ratio.toFixed(2); if (s.ratio>1.8) rt+=' ⚠';
+    el('#m_ratio').textContent=rt; el('#m_ratio').className='v'+(s.ratio>1.8?' warn':'');
+    el('#m_mot').textContent=s.motor?'ON':'OFF';
+    el('#m_val').textContent=s.valve?'OUVERTE':'FERMÉE';
+    el('#m_cfg').textContent=s.cfg||'—';
+    el('#m_step').textContent=s.step||0;
+    el('#m_leak').textContent = (s.armLeak>=0) ? s.armLeak.toFixed(2)+' mmHg/min' : '—';
+    el('#m_leak').className='v'+((s.armLeak>=1.0)?' warn':'');
+    var v = s.vcc||0;
+    // SVG : 5 stopcocks (V1,V2,V3,V5,V6)
+    for (var k=0;k<5;k++){
+      var id=VID[k], o=s.valves[id];
+      var c=document.getElementById('vsc'+id), t=document.getElementById('vst'+id);
+      if(c) c.setAttribute('fill', o?'#a5d6a7':'#e0e0e0');
+      if(t){ t.textContent=o?'OUVERTE':'FERMÉE'; t.setAttribute('fill', o?'#1b5e20':'#546e7a'); }
+    }
+    // Boutons manuel
+    el('#b_mot').textContent='Moteur : '+(s.motor?'ON':'OFF');
+    el('#b_mot').className=s.motor?'on':'';
+    el('#b_val').textContent='Purge : '+(s.valve?'OUVERTE':'FERMÉE');
+    el('#b_val').className=s.valve?'on':'sec';
+    var vh='';
+    for (var j=0;j<5;j++) vh += '<button class="'+(s.valves[VID[j]]?'on':'sec')+'" onclick="act(\'v'+VID[j]+'\','+(s.valves[VID[j]]?0:1)+')">'+VN[j]+' : '+(s.valves[VID[j]]?'fermer':'ouvrir')+'</button>';
+    el('#valvebtns').innerHTML=vh;
+    // Systeme
+    var f1=(s.chipTemp!==undefined&&s.chipTemp!==null)?s.chipTemp.toFixed(1)+' °C':'—';
+    var f2=(v>0)?(v/1000).toFixed(3)+' V':'n/c';
+    var f3=(s.rssi!==undefined&&s.rssi!==null)?s.rssi+' dBm':'—';
+    var f4=(s.seatS0!==undefined&&s.seatS0>=0)?s.seatS0.toFixed(2)+' mmHg/min':'—';
+    var f5=(s.seatArm!==undefined&&s.seatArm>=0)?s.seatArm.toFixed(2)+' mmHg/min':'—';
+    var f6=(s.armLeak!==undefined&&s.armLeak>=0)?s.armLeak.toFixed(2)+' mmHg/min':'—';
+    var f7=(s.seatBranch!==undefined&&s.seatBranch>=0)?(s.seatBranch>=0? (s.seatBranch>0?'+':'')+s.seatBranch.toFixed(2)+' mmHg/min':'—'):'—';
+    var f8='v'+s.version;
+    var g='<div class="metric"><div class="k">T puce</div><div class="v">'+f1+'</div></div>'+
+          '<div class="metric"><div class="k">Vcc</div><div class="v'+(v>0&&v<4500?' warn':'')+'">'+f2+'</div></div>'+
+          '<div class="metric"><div class="k">Uptime</div><div class="v">'+fmtUp(s.uptime||0)+'</div></div>'+
+          '<div class="metric"><div class="k">RSSI WiFi</div><div class="v">'+f3+'</div></div>'+
+          '<div class="metric"><div class="k">A0 bench zéro (S0)</div><div class="v'+(s.seatS0>=0.3?' warn':'')+'">'+f4+'</div></div>'+
+          '<div class="metric"><div class="k">B bras branché (S_total)</div><div class="v">'+f5+'</div></div>'+
+          '<div class="metric"><div class="k">Fuite bras (S_total − S0)</div><div class="v'+(s.armLeak>=1.0?' warn':'')+'">'+f6+'</div></div>'+
+          '<div class="metric"><div class="k">A1 branche clapets</div><div class="v">'+f7+'</div></div>'+
+          '<div class="metric"><div class="k">Firmware</div><div class="v">'+f8+'</div></div>';
+    el('#sysgrid').innerHTML=g;
+    // Modal
+    if (s.approval) { el('#modal_msg').textContent=s.approvalMsg; el('#modal_chips').innerHTML=chips(s.valves); el('#modal').style.display='flex'; }
+  } catch(e){}
+  setTimeout(poll, 500);
+}
+function act(key, value){ fetch('/api/actuator', {method:'POST', body:JSON.stringify({key:key, value:value})}); }
+function start(which){ fetch('/api/start?procedure='+which, {method:'POST'}); showSec('proc'); }
+function hideModal(){ el('#modal').style.display='none'; }
+function approve(){ hideModal(); fetch('/api/approve', {method:'POST'}); }
+
+async function pushValue(kind){
+  var body={};
+  if(kind==='mano'){ body={key:'mano', idx:+el('#f_mano_idx').value, value:+el('#f_mano').value}; }
+  if(kind==='display'){ body={key:'display', idx:+el('#f_disp_idx').value, value:+el('#f_disp').value}; }
+  if(kind==='boyle'){ body={key:'boyle', value:+el('#f_boyle').value}; }
+  await fetch('/api/value', {method:'POST', body:JSON.stringify(body)});
+}
+async function saveForm(){
+  var fields=[['operator',el('#f_operator').value],['patient',el('#f_patient').value||''],
+              ['sn',el('#f_sn').value],['fwdev',el('#f_fwdev').value],['temp',+el('#f_temp').value]];
+  for(var i=0;i<fields.length;i++) await fetch('/api/value',{method:'POST',body:JSON.stringify({key:fields[i][0],value:fields[i][1]})});
+}
+function setPatient(p){ fetch('/api/value',{method:'POST',body:JSON.stringify({key:'patient',value:p})}); }
+async function loadPatients(){
+  try{ const r=await(await fetch('/api/patients')).json();
+    var s=el('#f_patient'); s.innerHTML='';
+    r.patients.forEach(function(p){ var o=document.createElement('option'); o.textContent=p; s.appendChild(o); });
+  }catch(e){}
+}
+async function publishMqtt(){
+  const r = await (await fetch('/api/publish', {method:'POST'})).json();
+  alert('Étalonnage : '+(r.calib?'OK':'ÉCHEC')+'\nMesures (chiffrées) : '+(r.mesures?'OK':'ÉCHEC')+'\n\n'+r.detail);
+}
+async function loadNetConfig(){
+  try{ const c=await(await fetch('/api/config')).json();
+    if(c.configured){ el('#f_ssid').value=c.ssid; el('#f_ip').value=c.ip; el('#f_gw').value=c.gw; el('#f_mask').value=c.mask; }
+    if(c.mqttHost) el('#f_mhost').value=c.mqttHost;
+    if(c.caSet) el('#f_ca').placeholder='CA TLS déjà enregistré en NVS — laisser vide pour le conserver.';
+    if(c.aesSet) el('#f_aes').placeholder='Clé AES déjà enregistrée en NVS — laisser vide pour la conserver.';
+  }catch(e){}
+}
+async function saveWifi(){
+  const c={ssid:el('#f_ssid').value, pass:el('#f_pass').value, ip:el('#f_ip').value, gw:el('#f_gw').value, mask:el('#f_mask').value};
+  await fetch('/api/wifi',{method:'POST',body:JSON.stringify(c)});
+  alert('Enregistré dans la NVS. Le banc redémarre et rejoint le réseau.');
+}
+async function saveMqtt(){
+  const c={host:el('#f_mhost').value, ca:el('#f_ca').value, aes:el('#f_aes').value};
+  await fetch('/api/mqtt',{method:'POST',body:JSON.stringify(c)});
+  alert('Config MQTT enregistrée dans la NVS. Le banc redémarre.');
+}
+async function clearWifi(){
+  if(!confirm('Effacer la configuration réseau et redémarrer en mode AP (Banc-Tensiometre) ?')) return;
+  await fetch('/api/reset',{method:'POST'});
+  alert('Banc redémarré en mode AP : reconnectez-vous au réseau Banc-Tensiometre.');
+}
+loadNetConfig(); loadPatients(); poll();
+</script>
+</body>
+</html>
